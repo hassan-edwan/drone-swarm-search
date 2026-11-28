@@ -215,6 +215,15 @@ results/figures/flight3d_demo.mp4: wild_mix seed 103 on the hamlet site at
 - **In the video,** wires are drawn as black lines at the middle of their
   assumed height band.
 
+A realistic-looking version (`results/figures/avoid_realistic.mp4`, `--style realistic`, the default):
+the same flight and the same world, with each object drawn as what it is and fitted to the simulator's
+1 m voxels. Trees have trunks, branches and leaf clusters that fill exactly their foliage voxels; houses
+have gable roofs and windows on their footprints; there are poles with crossarms and sagging wires; and
+saplings, dead branches and felled trees are drawn as stems and sticks. The ground is leaf litter in the
+forest and grass or gravel in the open. Nothing is drawn where the simulator has nothing, and nothing it
+has is left out. Under the trees the follow camera chases at the drone's height instead of cutting the
+canopy away.
+
 ## What the changes do to the results
 
 `scripts/eval_realism.py`: the rule, 100 missions per row, the same missions

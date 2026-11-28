@@ -1,6 +1,16 @@
 """Video of one drone avoiding obstacles under the trees, close up.
 
-    ~/venv3d/bin/python scripts/real_site/render_avoid.py --check 114 --out results/figures/avoid_demo.mp4
+    ~/venv3d/bin/python scripts/real_site/render_avoid.py --check 114 --out results/figures/avoid_realistic.mp4
+    ~/venv3d/bin/python scripts/real_site/render_avoid.py --check 114 --style voxel --out results/figures/avoid_demo.mp4
+
+--style realistic (the default) draws every object as what it is, fitted to the same 1 m voxels the
+simulator flies in (scripts/real_site/realistic.py): trees with trunks, branches and leaf clusters filling
+exactly their foliage voxels, houses with gable roofs and windows on their footprints, poles with
+crossarms, wires as sagging lines, saplings, dead branches and felled trees as stems and sticks, leaf
+litter under the forest and grass or gravel in the open; a coarser ring of the same world out to 110 m.
+Nothing is drawn where the simulator has nothing, and nothing the simulator has is left out. Objects and
+wires the drone's map lacks are outlined or drawn in orange once its camera has seen them. --style voxel
+draws the voxels themselves, coloured by kind (the original video).
 
 One under-canopy check (swarmsearch/fly_exec.py): the route is planned on the
 drone's MAP (lidar, footprints, assumed power lines) and flown in the REAL
@@ -250,9 +260,11 @@ def ground_texture(site_dir, M, box, canopy):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
-def build_scene(site_dir, M, T, box, z0):
+def build_scene(site_dir, M, T, box, z0, style="voxel", cuts=(None,)):
     import pybullet as p
     p.connect(p.DIRECT)
+    if style == "realistic":
+        return build_realistic(p, site_dir, M, T, box, z0, cuts)
     i0, i1, j0, j1 = box
     dem = T.dtm[i0:i1, j0:j1] - z0
     m_i, m_j = dem.shape
@@ -298,6 +310,93 @@ def build_scene(site_dir, M, T, box, z0):
     return p, drone, slabs
 
 
+def ground_mesh(p, site_dir, M, T, box, z0, step=1, hole=None, px_per_m=16):
+    """The ground of a box as a textured height mesh (cells inside `hole` left out): the aerial photo,
+    leaf litter where the forest is."""
+    import realistic as rl
+    i0, i1, j0, j1 = box
+    s = step
+    dem = (T.dtm[i0:i1, j0:j1] - z0)
+    m_i, m_j = dem.shape[0] // s, dem.shape[1] // s
+    dem = dem[:m_i * s, :m_j * s].reshape(m_i, s, m_j, s).mean((1, 3))
+    jj, ii = np.meshgrid(np.arange(m_j + 1), np.arange(m_i + 1))
+    dp = np.pad(dem, ((0, 1), (0, 1)), mode="edge")
+    xw, yn = T.east0 - T.n / 2 + j0, T.north0 + T.n / 2 - i0
+    verts = np.stack([xw + jj * s, yn - ii * s, dp - (0.05 if hole is not None else 0.0)], -1).reshape(-1, 3)
+    uv = np.stack([jj / m_j, 1 - ii / m_i], -1).reshape(-1, 2)
+    W_ = m_j + 1
+    ci, cj = np.meshgrid(np.arange(m_i), np.arange(m_j), indexing="ij")
+    keep = np.ones((m_i, m_j), bool)
+    if hole is not None:
+        a0, a1, b0, b1 = hole
+        keep &= ~((i0 + (ci + 1) * s > a0 + 1) & (i0 + ci * s < a1 - 1) & (j0 + (cj + 1) * s > b0 + 1)
+                  & (j0 + cj * s < b1 - 1))
+    a_ = (ci * W_ + cj)[keep]
+    idx = np.stack([a_, a_ + W_, a_ + 1, a_ + 1, a_ + W_, a_ + W_ + 1], 1).ravel().tolist()
+    vs = p.createVisualShape(p.GEOM_MESH, vertices=verts.tolist(), indices=idx, uvs=uv.tolist(),
+                             normals=[[0, 0, 1]] * len(verts))
+    body = p.createMultiBody(baseMass=0, baseVisualShapeIndex=vs)
+    veg = (T.occ[i0:i1, j0:j1] & w3.VEG) > 0
+    canopy = np.clip(veg[:, :, 3:].sum(axis=2) / 3.0, 0, 1)
+    img = ground_texture(site_dir, M, box, np.zeros_like(canopy))
+    img = img.resize((int((j1 - j0) * px_per_m), int((i1 - i0) * px_per_m)), Image.BICUBIC)
+    tex = rl.TMP / f"avoid_ground_{os.getpid()}_{step}.png"
+    rl.ground_detail(img, canopy).save(tex)
+    p.changeVisualShape(body, -1, textureUniqueId=p.loadTexture(str(tex)), rgbaColor=[1, 1, 1, 1])
+    return body
+
+
+def build_realistic(p, site_dir, M, T, box, z0, cuts):
+    import realistic as rl
+    far = _W.get("rec", {}).get("far")
+    ground_mesh(p, site_dir, M, T, box, z0, px_per_m=20)
+    if far is not None:
+        ground_mesh(p, site_dir, M, T, tuple(far), z0, step=2, hole=box, px_per_m=4)
+    layers, strands, fr_, tex_ = rl.build(p, T, box, z0, w3)
+    C, _ = classify(M, T, box)
+    nw = C["new_wire"]
+    flagged = []
+    for Q in strands:
+        ii = np.clip(np.round(fr_.yn - Q[:, 1] - 0.5).astype(int), 0, nw.shape[0] - 1)
+        jj = np.clip(np.round(Q[:, 0] - fr_.xw - 0.5).astype(int), 0, nw.shape[1] - 1)
+        new = nw[ii, jj].any(axis=1).mean() > 0.5
+        k_seen = 10 ** 9
+        rec = _W.get("rec", {})
+        if new and len(rec.get("local_abs", [])):
+            det = rec["local_abs"]
+            dk = np.searchsorted(np.asarray(rec["nlocal"]), np.arange(len(det)), side="right")
+            dmin = np.min(np.linalg.norm(det[:, None, :] - Q[None, ::2, :], axis=2), axis=1)
+            hit = np.nonzero(dmin < 1.5)[0]
+            if len(hit):
+                k_seen = int(dk[hit].min())
+        flagged.append((Q, k_seen))
+    strands = flagged
+    if far is not None:
+        layers["fixed"] += rl.build_far(p, T, far, box, z0, w3, tex_)
+    # the drone: a dark grey SAR quad (1 m span), with arms, motors, propeller discs and navigation lights
+    parts = [(p.GEOM_BOX, dict(halfExtents=[0.17, 0.12, 0.07]), [0, 0, 0], [0.22, 0.23, 0.25, 1]),
+             (p.GEOM_BOX, dict(halfExtents=[0.06, 0.05, 0.04]), [0.16, 0, -0.07], [0.08, 0.08, 0.09, 1])]
+    for ang, light in ((45, [0.1, 0.9, 0.2, 1]), (135, [0.95, 0.1, 0.1, 1]), (225, [0.95, 0.1, 0.1, 1]),
+                       (315, [0.1, 0.9, 0.2, 1])):
+        c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        parts.append((p.GEOM_BOX, dict(halfExtents=[0.2, 0.022, 0.018]), [0.2 * c, 0.2 * s_, 0.02],
+                      [0.12, 0.12, 0.13, 1]))
+        parts.append((p.GEOM_CYLINDER, dict(radius=0.035, length=0.06), [0.38 * c, 0.38 * s_, 0.05],
+                      [0.15, 0.15, 0.16, 1]))
+        parts.append((p.GEOM_CYLINDER, dict(radius=0.15, length=0.004), [0.38 * c, 0.38 * s_, 0.085],
+                      [0.55, 0.57, 0.6, 1]))
+        parts.append((p.GEOM_SPHERE, dict(radius=0.025), [0.38 * c, 0.38 * s_, 0.0], light))
+    shapes = [p.createVisualShape(kind, rgbaColor=rgba, visualFramePosition=pos, **kw) for kind, kw, pos, rgba in parts]
+    nl = len(shapes) - 1
+    drone = p.createMultiBody(baseMass=0, baseVisualShapeIndex=shapes[0], linkMasses=[0] * nl,
+                              linkCollisionShapeIndices=[-1] * nl, linkVisualShapeIndices=shapes[1:],
+                              linkPositions=[[0, 0, 0]] * nl, linkOrientations=[[0, 0, 0, 1]] * nl,
+                              linkInertialFramePositions=[[0, 0, 0]] * nl,
+                              linkInertialFrameOrientations=[[0, 0, 0, 1]] * nl, linkParentIndices=[0] * nl,
+                              linkJointTypes=[p.JOINT_FIXED] * nl, linkJointAxis=[[0, 0, 1]] * nl)
+    return p, drone, dict(layers=layers, strands=strands)
+
+
 def render(p, eye, target, w, h, fov, up=(0, 0, 1), near=0.3):
     V = p.computeViewMatrix(list(eye), list(target), list(up))
     P = p.computeProjectionMatrixFOV(fov=fov, aspect=w / h, nearVal=near, farVal=800.0)
@@ -305,6 +404,10 @@ def render(p, eye, target, w, h, fov, up=(0, 0, 1), near=0.3):
                                            lightAmbientCoeff=1.0, lightDiffuseCoeff=0.0, lightSpecularCoeff=0.0)
     rgb = np.reshape(rgb, (h, w, 4))[..., :3].astype(np.uint8).copy()
     depth = np.reshape(depth, (h, w))
+    M = np.array(P).reshape(4, 4).T @ np.array(V).reshape(4, 4).T
+    if _W.get("style") == "realistic":
+        import realistic as rl
+        return rl.atmosphere(rgb, depth, near, 800.0), depth, M
     sky = depth >= 0.99999
     t = (np.arange(h) / h)[:, None, None]
     grad = (np.array([112, 148, 196]) * (1 - t) + np.array([208, 220, 232]) * t).astype(np.uint8)
@@ -350,7 +453,10 @@ def _init(site_dir, rec_path):
     rec = pickle.load(open(rec_path, "rb"))
     M = w3.load(Path(site_dir) / "world_map.npz")
     T = w3.load(Path(site_dir) / f"world_truth_{rec['world']}.npz")
-    p, drone, slabs = build_scene(site_dir, M, T, rec["box"], rec["z0"])
+    style = rec.get("style", "voxel")
+    _W["style"] = style
+    _W["rec"] = rec
+    p, drone, slabs = build_scene(site_dir, M, T, rec["box"], rec["z0"], style, tuple(rec.get("cuts", (None,))))
     _W.update(rec=rec, M=M, T=T, p=p, drone=drone, slabs=slabs)
 
 
@@ -358,6 +464,14 @@ def cut_above(k_cut):
     """Hide the voxel slabs from k_cut metres above the ground up (None: show all). Every slab is placed on
     every call, so nothing depends on earlier frames."""
     p, slabs = _W["p"], _W["slabs"]
+    if _W.get("style") == "realistic":
+        for c, bodies in slabs["layers"].items():
+            if c == "fixed":
+                continue
+            show = k_cut is None or c[1] * 3 < k_cut
+            for b in bodies:
+                p.resetBasePositionAndOrientation(b, [0, 0, 0] if show else [0, 0, -2000], [0, 0, 0, 1])
+        return
     for s_, bodies in slabs.items():
         down = k_cut is not None and s_ * SLAB >= k_cut
         for b in bodies:
@@ -384,8 +498,29 @@ def heading_at(rec, k):
     return 0.0, np.array([1.0, 0, 0])
 
 
+def draw_wires(dr, Mx, depth, eye, w, h):
+    """The wires as thin dark lines (hidden where something is in front)."""
+    k = _W.get("k", 0)
+    for Q, k_seen in _W["slabs"]["strands"]:
+        dist = float(np.linalg.norm(Q.mean(0) - np.asarray(eye)))
+        col = (255, 140, 30) if k >= k_seen else (28, 28, 30)
+        draw_path(dr, Mx, depth, Q, w, h, col, 3 if dist < 12 else 2 if dist < 40 else 1)
+
+
+def draw_new(dr, Mx, depth, k, w, h):
+    """An orange box round each object the map lacks, from the moment the drone's camera has seen it."""
+    for c, k_seen in _W["rec"].get("new_boxes", []):
+        if k < k_seen:
+            continue
+        for a_, b_ in ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)):
+            P = np.linspace(c[a_], c[b_], 6)
+            draw_path(dr, Mx, depth, P, w, h, (255, 140, 30), 2, occl=False)
+
+
 def make(job):
-    fi, t, eye, look, banner = job
+    fi, t, eye, look, banner = job[:5]
+    cut = job[5] if len(job) > 5 else "auto"
+    real = _W.get("style") == "realistic"
     rec, M, T, p, drone = _W["rec"], _W["M"], _W["T"], _W["p"], _W["drone"]
     z0 = rec["z0"]
     pos, mode, k = state(rec, t)
@@ -399,10 +534,14 @@ def make(job):
     if math.hypot(d[0], d[1]) < 0.35 * np.linalg.norm(d):
         up = (math.cos(yaw), math.sin(yaw), 0)
     agl = pos[2] + z0 - T.ground(pos[0], pos[1])
-    cut_above(agl + CUT_M if agl < 25 else None)
+    cut_above((agl + CUT_M if agl < 25 else None) if cut == "auto" else cut)
     rgb, depth, Mx = render(p, eye, look, LW, LH, 58, up=up)
     img = Image.fromarray(rgb)
     dr = ImageDraw.Draw(img)
+    _W["k"] = k
+    if real:
+        draw_wires(dr, Mx, depth, eye, LW, LH)
+        draw_new(dr, Mx, depth, k, LW, LH)
     plan = rec["plan0_local"] if not rec["plans"] or rec["plans"][0][0] > k else \
         [pl for i, pl in rec["plans_local"] if i <= k][-1]
     draw_path(dr, Mx, depth, rec["plan0_local"], LW, LH, (90, 140, 230), 2, dash=True)
@@ -433,6 +572,8 @@ def make(job):
     rgb2, depth2, M2 = render(p, e2, e2 + fwd, FW, FH, 70, near=0.1)
     img2 = Image.fromarray(rgb2)
     d2 = ImageDraw.Draw(img2)
+    if real:
+        draw_wires(d2, M2, depth2, e2, FW, FH)
     if len(det):
         q, ok = project(M2, det, FW, FH)
         for (x, y, z), o in zip(q, ok):
@@ -493,6 +634,9 @@ def make(job):
         dc.text((16, TOP + 10), banner, font=font(20, True), fill=(255, 255, 255))
     lg = "Follow camera, trees above the drone cut away · 1 m voxels (wires as 1 m bands) · orange/red: objects " \
          "not on the drone's map · yellow: just detected"
+    if real:
+        lg = "Drawn from the simulator's 1 m world: the same trees, trunks, wires and buildings in the same places · " \
+             "orange: objects and wires not on the drone's map, once its camera has seen them · yellow: just detected"
     dc.text((16, TOP + LH - 26), lg, font=font(15), fill=(240, 240, 240))
     dc.rectangle([0, H - BOT, W, H], fill=(0, 0, 0))
     dc.text((16, H - BOT + 8), "Real: ground, trees and buildings from USGS 3DEP lidar (2021) and building footprints; "
@@ -535,16 +679,23 @@ def main():
     ap.add_argument("--at", type=float, default=-1.0, help="render only the frame at this mission time")
     ap.add_argument("--frames", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--style", choices=["realistic", "voxel"], default="realistic",
+                    help="realistic: trees, trunks, wires and buildings drawn as they look (fitted to the same 1 m "
+                         "voxels); voxel: the voxels themselves, coloured by kind")
+    ap.add_argument("--rec", default="", help="reuse a flight saved by an earlier run (skips flying it again)")
     a = ap.parse_args()
     S = Path(a.site)
     M, T = worlds(S, a.fine_from, a.shift, a.world)
     t0 = time.time()
-    rec = fly(a, M, T)
+    rec = pickle.load(open(a.rec, "rb")) if a.rec else fly(a, M, T)
     print(f"check {a.check}: {rec['outcome']}, reached {rec['reached']}, {rec['replans']} re-plans, "
           f"{rec['time_s']:.0f} s (planned {rec['planned_s']:.0f} s), detected {rec['detected']}, "
           f"events {[(e[0], round(e[1], 1)) for e in rec['events']]} ({time.time() - t0:.0f}s)", flush=True)
-    box = box_of(rec, M)
+    box = box_of(rec, M, 40.0 if a.style == "realistic" else 18.0)
     i0, i1, j0, j1 = box
+    if a.style == "realistic":
+        F_ = 110
+        rec["far"] = (max(0, i0 - F_), min(T.n, i1 + F_), max(0, j0 - F_), min(T.n, j1 + F_))
     z0 = float(T.dtm[i0:i1, j0:j1].min())
     rec.update(box=box, z0=z0)
     rec["P"] = np.array([(q[1], q[2], q[3] - z0) for q in rec["trace"]])
@@ -577,6 +728,36 @@ def main():
         what = say[max(kinds, key=kinds.get)] if kinds else "an obstacle"
         banners.append((e[1], f"Saw {what} on the route ahead: stop, re-plan"))
         print(f"stop at {e[1]:.1f} s: {kinds}")
+    # objects the map lacks (connected groups), each with the trace index at which the camera first saw it
+    from scipy import ndimage as ndi
+    new_all = C["new_veg"] | C["new_solid"]
+    lab, nl = ndi.label(new_all, structure=np.ones((3, 3, 3), bool))
+    det_k = np.searchsorted(np.asarray(rec["nlocal"]), np.arange(len(L_)), side="right") if rec["nlocal"] else []
+    boxes = []
+    for l_, sl in enumerate(ndi.find_objects(lab), 1):
+        if sl is None:
+            continue
+        cm = lab[sl] == l_
+        if (C["new_wire"][sl] & cm).sum() > 0.5 * cm.sum():
+            continue  # wires: drawn in orange themselves
+        ai, aj, ak = np.nonzero(cm)
+        ai, aj = ai + sl[0].start, aj + sl[1].start
+        ak = ak + sl[2].start
+        Pv = np.c_[T.east0 - T.n / 2 + j0 + aj + 0.5, T.north0 + T.n / 2 - i0 - ai - 0.5,
+                   T.dtm[i0 + ai, j0 + aj] - z0 + ak + 0.5]
+        ctr = Pv.mean(0)
+        ax = np.linalg.svd(Pv - ctr, full_matrices=False)[2] if len(Pv) > 2 else np.eye(3)
+        pr = (Pv - ctr) @ ax.T
+        lo_, hi_ = pr.min(0) - 0.6, pr.max(0) + 0.6
+        corners = [ctr + np.array([(hi_ if b_ else lo_)[d] for d, b_ in enumerate(bits)]) @ ax
+                   for bits in ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1))]
+        hp = T.dtm[i0 + ai, j0 + aj] - z0 + ak  # heights above the local origin of the object's voxels
+        seen = [det_k[n] for n, (x, y, hh) in enumerate(L_)
+                if np.min(np.hypot(Pv[:, 0] - x, Pv[:, 1] - y) + np.abs(ak - hh)) < 1.2]
+        if seen:
+            boxes.append((corners, int(min(seen))))
+    rec["new_boxes"] = boxes
+    print(f"{len(boxes)} objects not on the map seen by the camera")
     # frame times: slow under the trees, fast above; a pause at each stop
     times, flags = [], []
     low_t = [q[0] for q in rec["trace"] if q[4] != "cruise"]
@@ -622,9 +803,62 @@ def main():
                 return False
         return True
 
-    eyes, looks = [], []
+    def clear_r(e, pos):
+        """For the realistic view: about 1 m free round the camera (0.5 m up and down), sight line clear."""
+        for d in itertools.product((-1.0, 0.0, 1.0), (-1.0, 0.0, 1.0), (-0.5, 0.0, 0.8, 1.6)):
+            if not free(e + np.array(d), w3.NZ):
+                return False
+        return clear_los(e, pos)
+
+    def clear_los(e, pos):
+        for u in np.linspace(0.0, 1.0, 60):
+            q = e + u * (pos - e)
+            if np.linalg.norm(q - pos) < 1.2:
+                break
+            i, j = T.ij(q[0], q[1])
+            kq = int(math.floor(q[2] - (T.dtm[i, j] - z0)))
+            if kq < 0 or solid[i, j, min(kq, w3.NZ - 1)]:
+                return False
+        return True
+
+    eyes, looks, cuts = [], [], []
     off_s, lift_s = None, 0.0
+    real = a.style == "realistic"
+    eye_s = None
     for t in times:
+        if real:
+            pos, mode, k = state(rec, t)
+            agl = pos[2] + z0 - T.ground(pos[0], pos[1])
+            yaw, _ = heading_at(rec, k)
+            hd = np.array([math.cos(yaw), math.sin(yaw), 0.0])
+            sd = np.array([-math.sin(yaw), math.cos(yaw), 0.0])
+            cands = []
+            if agl < 25 and mode in ("descend", "climb"):  # from above, down the gap the drone flies through
+                cands += [(pos - b * hd + np.array([0, 0, u]), pos) for b, u in ((1.0, 7.0), (2.0, 6.0), (0.5, 5.0))]
+            if agl < 25:  # a chase camera under the canopy, as low as the drone
+                cands += [(pos - b * hd + sd_ * sd + np.array([0, 0, u]), pos + 2.5 * hd + np.array([0, 0, -0.2]))
+                          for b in (6.0, 5.0, 4.0, 3.0, 2.2) for u in (0.6, 0.0, 1.2, -0.6) for sd_ in (0.0, 1.5, -1.5)]
+            chosen = None
+            for e_, l_ in cands:
+                if clear_r(e_, pos):
+                    chosen = (e_, l_)
+                    break
+            if chosen is None and agl < 25:  # relaxed: half a metre of room and a clear line of sight
+                for e_, l_ in cands:
+                    if all(free(e_ + np.array(d), w3.NZ) for d in itertools.product((-0.5, 0.5), (-0.5, 0.5), (-0.4, 0.4))) \
+                            and clear_los(e_, pos):
+                        chosen = (e_, l_)
+                        break
+            if chosen is not None:
+                e_, l_ = chosen
+                cand_s = e_ if eye_s is None else 0.88 * eye_s + 0.12 * e_
+                eye_s = cand_s if clear_r(cand_s, pos) else e_
+                eyes.append(eye_s.copy())
+                looks.append(l_)
+                cuts.append(None)
+                off_s = eye_s - pos
+                continue
+        pos, mode, k = state(rec, t)
         pos, mode, k = state(rec, t)
         agl = pos[2] + z0 - T.ground(pos[0], pos[1])
         yaw, _ = heading_at(rec, k)
@@ -639,9 +873,18 @@ def main():
         lift_s = lift if lift >= lift_s else 0.95 * lift_s + 0.05 * lift
         if not clear(eye + [0, 0, lift_s], pos, kv):
             lift_s = lift
-        eyes.append(eye + [0, 0, lift_s])
+        e_ = eye + [0, 0, lift_s]
+        if real and eye_s is not None:
+            cand_s = 0.88 * eye_s + 0.12 * e_
+            e_ = cand_s if clear(cand_s, pos, kv) else e_
+        eye_s = np.asarray(e_, float)
+        eyes.append(eye_s.copy())
         looks.append(pos + np.array([1.0 * math.cos(yaw), 1.0 * math.sin(yaw), -0.5]))
-    jobs = [(i, times[i], eyes[i], looks[i], flags[i]) for i in range(len(times))]
+        cuts.append((kv if kv < w3.NZ else None) if real else "auto")
+    jobs = [(i, times[i], eyes[i], looks[i], flags[i], cuts[i]) for i in range(len(times))]
+    rec["style"] = a.style
+    rec["cuts"] = sorted({c for c in cuts if c != "auto"}, key=lambda c: -1 if c is None else c) or [None]
+    print(f"style {a.style}; cut levels {rec['cuts']}")
     if a.at >= 0:
         i = int(np.argmin(np.abs(np.array(times) - a.at)))
         jobs = [jobs[i]]
