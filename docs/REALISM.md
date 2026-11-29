@@ -593,6 +593,70 @@ wind-aware return reserve now sees the local wind (probably the larger
 part; not separated here). Results from before this change are not directly
 comparable with results after it.
 
+## 11. A learned flight controller under the trees (`swarmsearch/learned_flight.py`)
+
+Under the crowns, the current drone follows a route planned on the map and
+stops to re-plan when its depth camera sees something in the way (section
+8). That planner keeps 1 m of clearance on a 2 m grid, so it often stops
+short of an alert spot in undergrowth. Here a neural network replaces the
+path following. Every 0.1 s it chooses a velocity (forward, sideways, up and
+down) and a turn rate, which the autopilot flies; ArduPilot and PX4 take
+exactly this command in guided mode over MAVLink.
+
+**What it sees** (only what a drone can measure):
+
+- its forward depth camera: 33 rays over 90° × 50°, plus one up, to 8 m;
+  each real voxel is seen with the same chance per frame as in section 8;
+- what it has seen so far, 11 × 11 m around it, kept in its odometry frame
+  (IMU and camera), so GPS errors do not move it;
+- its velocity and height above the ground;
+- the map route 5 m ahead, and the goal, from its position estimate.
+
+**The autopilot and safety layer** (the same for the baseline):
+
+- velocity tracking with a 3 m/s² limit;
+- height held between 1.2 and 6 m above the ground;
+- no velocity towards anything seen within 1.5 m, backing away from
+  anything closer than 1.3 m;
+- at most 0.5 m/s in directions the camera does not see.
+
+**The task.** Start in the map's open space under the crowns, 10–80 m
+from an alert spot in the forest, and get within 5 m of the spot for a
+close look. The real world has what the map lacks (section 8), gusts of
+0.3 m/s, and either camera navigation (about 1% drift) or GPS (wandering
+up to 6 m). Training uses the west half of the hamlet site; validation
+uses the east half and real-world draws the controller never trained on.
+
+**Baselines on the same flights:** the current method (map route, stop
+and re-plan), and the same method with the learned controller's tighter
+clearances, so that a gain is not just a choice of margins.
+
+**First local result** (4 cores, 50–100 PPO iterations of 4,096 steps,
+48 held-out flights, half with GPS):
+
+| Method | Within 5 m | Within 15 m | Collided | Time to the close look |
+|---|---|---|---|---|
+| Current method | 21% | 63% | 0% | 31 s |
+| Same, tighter clearances | 33% | 71% | 0% | 42 s |
+| Learned, iteration 50 | 85% | 90% | 0% | 19 s |
+| Learned, iteration 100 | 85% | 88% | 4% | 16 s |
+
+With GPS only, the learned controller got within 5 m on 83% of flights;
+both baselines managed 12.5%. The baselines re-plan on positions that GPS
+moves by metres. The learned controller steers by what it sees around it.
+Collisions are not yet reliably zero; with 48 flights, one collision is
+2%. The cluster run (`scripts/cluster/flight_train.sbatch`: 120 workers,
+500 iterations, 200 validation flights) is meant to settle that.
+
+Two fixes on the way, both matching how real drones fly:
+
+- **Height floor and safety layer.** The first version collided on about
+  30% of flights. It dived to the ground to get under branches, and hit
+  foliage it had already seen.
+- **Obstacle memory in the odometry frame.** With the memory in GPS
+  coordinates, remembered obstacles drifted by metres relative to the
+  drone, and a quarter of the GPS flights collided.
+
 ## Limits
 
 - The lidar is from 2021 and leaf-off; summer cover is estimated from crown

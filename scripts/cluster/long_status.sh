@@ -6,7 +6,7 @@
 #   bash scripts/cluster/long_status.sh 400        # if you set L_ITERS to something other than 400
 cd "${SWARM_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}" || exit 1
 echo "=== queue"
-squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
+squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
 for D in runs/realism/long_*/ runs/realism/hardtrain/; do
   D=${D%/}; [ -d "$D" ] || continue
   echo; echo "=== $D"
@@ -60,6 +60,18 @@ if [ -d "$D" ]; then
   LOG=$(ls -t logs/swarm-hard-*.out 2>/dev/null | head -1)
   for f in pod hard; do [ -f "$D/$f.json" ] && echo "$f.json: done" || echo "$f.json: not yet"; done
   [ -n "$LOG" ] && grep '^|\|missions' "$LOG"
+  if [ -n "$LOG" ]; then
+    E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
+    [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
+  fi
+fi
+
+D=runs/realism/flight
+if [ -d "$D" ]; then
+  echo; echo "=== $D (learned flight controller)"
+  [ -f "$D/train_log.csv" ] && tail -1 "$D/train_log.csv" | awk -F, '{printf "iteration %s of %s, %s s so far; training flights: close %s, collided %s\n", $1, "'"${F_ITERS:-500}"'", $12, $4, $5}'
+  LOG=$(ls -t logs/swarm-flight-*.out 2>/dev/null | head -1)
+  [ -n "$LOG" ] && grep -E "^  (planner|tight|it [0-9]+|learned) +all" "$LOG" | tail -8
   if [ -n "$LOG" ]; then
     E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
     [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
