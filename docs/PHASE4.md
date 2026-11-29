@@ -124,6 +124,27 @@ member 4 (+1.6 ± 0.9), the only policy ahead in every condition. The learned ta
 method to beat the rule where it matters, on terrain it was not trained on. Member 4 is the
 recommended model (`runs/realism/pbt/m04/model.pt` on the cluster).
 
+**Longer training from member 4** (job 24318110, `realism_long.sbatch`: 400 more iterations at 0.75×
+its learning rate, its other settings). Validation against the rule held at +2 to +3.7 points for 120
+iterations, then slid to about 0 (−1.6 at iteration 200) as the policy moved away from the rule
+(kl_rule rose to 0.21), and came back to +2 only at the very end. The comparison on 300 fresh missions
+per condition (same missions for every method):
+
+| Condition | Rule | Start (member 4) | best.pt (iteration 20) | Final (iteration 400) |
+|---|---|---|---|---|
+| wild_mix | 30.6% | +2.7 ± 2.2 | +0.3 ± 2.2 | −1.2 ± 2.1 |
+| urban_mix | 71.9% | +1.0 ± 1.0 | +2.1 ± 1.1 | −2.0 ± 1.1 |
+| flood_mix_heldout | 47.8% | +1.3 ± 1.2 | +3.0 ± 1.3 | +2.7 ± 1.2 |
+| wild_real_catoctin | 9.1% | +1.6 ± 1.1 | +2.1 ± 1.4 | +1.3 ± 1.1 |
+| wild_real_hamlet | 24.7% | +3.0 ± 1.9 | +1.9 ± 1.7 | +2.7 ± 1.7 |
+| Mean of the five | | +1.9 | +1.9 | +0.7 |
+
+Training longer did not help: best.pt is no better than where it started (its validation peak was
+partly luck), and the final model lost ground on the two generated families it trained on while holding
+on flood and the real sites. Member 4 stays the recommended model. Longer training needs a stronger hold
+on the rule: `realism_hardtrain.sbatch` uses kl_rule 0.03 (about 3× member 4's), on a training mix with
+the hard-reality effects and wrong detection rates (docs/ASSUMPTIONS.md, "Hard reality").
+
 ## Running it
 
     # compare search methods on the same missions (any of: rule, rule_view, rule_adaptive, planner,

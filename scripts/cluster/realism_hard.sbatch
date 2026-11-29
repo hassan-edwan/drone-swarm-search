@@ -13,7 +13,8 @@ POLICY=${POLICY:-$REAL_RUN/pbt/m04/model.pt}   # the learned target policy to te
 H_EPISODES=${H_EPISODES:-300}
 OUT=${H_OUT:-$REAL_RUN/hard}
 mkdir -p "$OUT"
-[ -f "$POLICY" ] || { echo "ERROR: no policy at $POLICY" >&2; exit 1; }
+[ -f "$POLICY" ] || [ ! -f "$REAL_RUN/long_m04/start.pt" ] || POLICY=$REAL_RUN/long_m04/start.pt  # member 4, as kept
+[ -f "$POLICY" ] || { echo "ERROR: no policy at $POLICY (in $PWD)" >&2; exit 1; }
 cp "$POLICY" "$OUT/policy.pt"   # keep the weights tested (the long run may overwrite its files)
 P="$OUT/policy.pt"
 

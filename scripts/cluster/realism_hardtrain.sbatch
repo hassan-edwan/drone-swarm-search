@@ -20,9 +20,12 @@ H_KL=${H_KL:-0.03}                 # hold towards the rule (member 4: about 0.01
 H_HARD=${H_HARD:-0.5}
 H_POD=${H_POD:-0.33}
 OUT=${H_OUT:-$REAL_RUN/hardtrain}
-[ -f "$FROM/model.pt" ] && [ -f "$FROM/hp.json" ] || { echo "ERROR: no model.pt / hp.json in $FROM" >&2; exit 1; }
+# member 4's weights: in the tuning run, or the copy the long run kept (start.pt)
+[ -f "$FROM/model.pt" ] || [ ! -f "$REAL_RUN/long_m04/start.pt" ] || [ "$FROM" != "$REAL_RUN/pbt/m04" ] || FROM=$REAL_RUN/long_m04
+W=$FROM/model.pt; [ "$(basename "$FROM")" = long_m04 ] && W=$FROM/start.pt
+[ -f "$W" ] && [ -f "$FROM/hp.json" ] || { echo "ERROR: no weights / hp.json in $FROM (in $PWD)" >&2; exit 1; }
 mkdir -p "$OUT"
-[ -f "$OUT/start.pt" ] || cp "$FROM/model.pt" "$OUT/start.pt"
+[ -f "$OUT/start.pt" ] || cp "$W" "$OUT/start.pt"
 [ -f "$OUT/hp.json" ] || cp "$FROM/hp.json" "$OUT/hp.json"
 HP=$(python - "$OUT/hp.json" "$H_LR_SCALE" "$H_KL" <<'PY'
 import json, sys
