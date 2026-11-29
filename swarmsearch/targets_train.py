@@ -62,13 +62,16 @@ class TConfig:
     # picked by rank of their score (mean |advantage|: where the value estimate is most wrong) and staleness
     replay_share: float = 0.0
     replay_size: int = 2000
+    hard_share: float = 0.0  # training (and validation) missions with the hard-reality effects
+    pod_share: float = 0.0  # ... with wrong detection rates, the map calibrated (FieldSampler)
     extra: dict = field(default_factory=dict)
 
 
 def _sampler(cfg: TConfig):
     from .field.params import FieldSampler
     return FieldSampler(families={f: 1.0 / len(cfg.families) for f in cfg.families},
-                        expand_share=cfg.expand_share, long_share=cfg.long_share)
+                        expand_share=cfg.expand_share, long_share=cfg.long_share,
+                        hard_share=cfg.hard_share, pod_share=cfg.pod_share)
 
 
 def run_mission(args):

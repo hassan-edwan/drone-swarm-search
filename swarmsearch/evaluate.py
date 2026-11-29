@@ -157,48 +157,10 @@ def _team(make, n_teams: int = 20):
     return lambda seed: replace(make(seed), pod_team=seed % n_teams)
 
 
-# Hard reality: what happens often in real searches and makes a map-following search weaker, at assumed
-# rates (docs/ASSUMPTIONS.md, "Hard reality"). Each effect alone, and all together.
-HARD = dict(
-    prior=0.35,  # share of missions where the person is really of another category than the map assumes
-    d50_sd=0.8,  # their distance from the last-seen point: log-sd of true / the map's (vs 0.35 normally)
-    off_model=(0.2, 0.5),  # share following none of the known behaviours (vs 0.05-0.3)
-    air_hidden={"wilderness": 0.15, "urban": 0.3, "flood": 0.15},
-    stealth=0.25,
-    heli_per_h=0.5,
-    outside=(0.1, 0.25),  # extra chance the person is outside the search area at launch (vs 0-0.05)
-    report=0.6, report_wrong=0.4,  # a mid-search report in 60% of missions, 40% of them wrong
-)
-
-
-def _hard(make, effects=("prior", "hidden", "stealth", "heli", "outside", "reports")):
-    """Missions from `make` with the hard-reality effects turned on (seeded per mission)."""
-    from dataclasses import replace
-
-    from .field import lpb
-
-    def made(seed):
-        sc = make(seed)
-        r = np.random.default_rng((40_000 + seed, 3))
-        h, ov = HARD, {}
-        if "prior" in effects:
-            if sc.family == "wilderness" and r.random() < h["prior"]:
-                ov["true_category"] = str(r.choice([c for c in lpb.CATEGORIES if c != sc.category]))
-            ov["d50_scale"] = float(np.clip(np.exp(r.normal(0.0, h["d50_sd"])), 0.25, 4.0))
-            ov["p_off_model"] = float(r.uniform(*h["off_model"]))
-        if "hidden" in effects:
-            ov["air_hidden"] = h["air_hidden"][sc.family]
-        if "stealth" in effects:
-            ov["stealth"] = h["stealth"]
-        if "heli" in effects:
-            ov["heli_per_h"] = h["heli_per_h"]
-        if "outside" in effects:
-            ov["p_outside"] = float(r.uniform(*h["outside"]))
-        if "reports" in effects:
-            ov["p_report"] = h["report"]
-            ov["report_wrong"] = h["report_wrong"]
-        return replace(sc, **ov)
-    return made
+def _hard(make, effects=None):
+    """Missions from `make` with the hard-reality effects turned on (seeded per mission; field/params.py)."""
+    from .field.params import HARD_EFFECTS, apply_hard
+    return lambda seed: apply_hard(make(seed), np.random.default_rng((40_000 + seed, 3)), effects or HARD_EFFECTS)
 
 
 FIELD_CONDITIONS = {

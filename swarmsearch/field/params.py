@@ -210,6 +210,8 @@ class FieldSampler:
     expand_share: float = 0.0  # wilderness missions whose area can grow (K2)
     long_share: float = 0.0  # wilderness missions run as a long operation (long_s) instead of one flight period
     long_s: float = 4 * 3600.0
+    hard_share: float = 0.0  # missions with the hard-reality effects (cases 1-6, apply_hard)
+    pod_share: float = 0.0  # missions with wrong detection rates (one of 20 teams), the map calibrated
 
     def sample(self, rng: np.random.Generator) -> FieldScenario:
         names = list(self.families)
@@ -220,7 +222,52 @@ class FieldSampler:
             long = bool(rng.random() < self.long_share)
             sc = replace(sc, expand=bool(rng.random() < self.expand_share),
                          expand_at=float(rng.uniform(0.4, 0.7)), mission_s=self.long_s if long else 0.0)
+        if self.hard_share > 0 or self.pod_share > 0:
+            # own stream, so that missions with both shares at 0 are drawn exactly as before
+            r = np.random.default_rng((int(sc.seed_world), 23))
+            if r.random() < self.hard_share:
+                sc = apply_hard(sc, r)
+            if r.random() < self.pod_share:
+                sc = replace(sc, pod_mismatch=0.6, pod_team=int(r.integers(20)), pod_calib_n=40)
         return sc
+
+
+# Hard reality: what happens often in real searches and makes a map-following search weaker, at assumed
+# rates (docs/ASSUMPTIONS.md, "Hard reality").
+HARD = dict(
+    prior=0.35,  # share of missions where the person is really of another category than the map assumes
+    d50_sd=0.8,  # their distance from the last-seen point: log-sd of true / the map's (vs 0.35 normally)
+    off_model=(0.2, 0.5),  # share following none of the known behaviours (vs 0.05-0.3)
+    air_hidden={"wilderness": 0.15, "urban": 0.3, "flood": 0.15},
+    stealth=0.25,
+    heli_per_h=0.5,
+    outside=(0.1, 0.25),  # extra chance the person is outside the search area at launch (vs 0-0.05)
+    report=0.6, report_wrong=0.4,  # a mid-search report in 60% of missions, 40% of them wrong
+)
+HARD_EFFECTS = ("prior", "hidden", "stealth", "heli", "outside", "reports")
+
+
+def apply_hard(sc: FieldScenario, r: np.random.Generator, effects=HARD_EFFECTS) -> FieldScenario:
+    """The scenario with the hard-reality effects turned on, drawn with r."""
+    from . import lpb
+    h, ov = HARD, {}
+    if "prior" in effects:
+        if sc.family == "wilderness" and r.random() < h["prior"]:
+            ov["true_category"] = str(r.choice([c for c in lpb.CATEGORIES if c != sc.category]))
+        ov["d50_scale"] = float(np.clip(np.exp(r.normal(0.0, h["d50_sd"])), 0.25, 4.0))
+        ov["p_off_model"] = float(r.uniform(*h["off_model"]))
+    if "hidden" in effects:
+        ov["air_hidden"] = h["air_hidden"][sc.family]
+    if "stealth" in effects:
+        ov["stealth"] = h["stealth"]
+    if "heli" in effects:
+        ov["heli_per_h"] = h["heli_per_h"]
+    if "outside" in effects:
+        ov["p_outside"] = float(r.uniform(*h["outside"]))
+    if "reports" in effects:
+        ov["p_report"] = h["report"]
+        ov["report_wrong"] = h["report_wrong"]
+    return replace(sc, **ov)
 
 
 def sample_scenario(rng: np.random.Generator, family: str, **override) -> FieldScenario:
