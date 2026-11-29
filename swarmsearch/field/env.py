@@ -462,7 +462,7 @@ class FieldEnv(GridSearchEnv):
             # Calibration on other days: passes over a known target with a nominal chance POD_CAL_P each,
             # under that day's conditions (sensor_scale drawn as in the scenarios); the team's error is
             # what carries over, not today's conditions.
-            rng_c = np.random.default_rng((sc.pod_team, sc.seed_world, 13))
+            rng_c = np.random.default_rng((sc.pod_team + 1, sc.seed_world, 13))
             n = sc.pod_calib_n
             day = rng_c.uniform(0.4, 1.1, nb + (n,))
             hits = rng_c.random(nb + (n,)) < np.minimum(0.98, POD_CAL_P * team[..., None] * day)

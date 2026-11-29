@@ -15,7 +15,7 @@ Methods (name: what it is):
   planner           the rollout planner (Phase 3)
   planner_team      planner, teammates' future looks simulated, expected time to find
   planner_robust    planner_team, scored on 3 perturbed maps (detection rate, map distortion)
-  targets:<path>    a saved target policy, greedy
+  targets:<path>    a saved target policy, greedy; <path>@calib / @learnpod / @podoracle as for the rule
 A method can be suffixed "+nohz" to fly the obstacle-free generated worlds (scenario hazards=False).
 """
 
@@ -64,6 +64,10 @@ def make(name):
         path, _, opt = base[8:].partition("@")
         if opt == "learnpod":  # a saved target policy with the map learning detection rates
             over = {**over, "learn_pod": True}
+        elif opt == "calib":  # ... with the map starting from the team's detector calibration
+            over = {**over, "pod_calib_n": 40}
+        elif opt == "podoracle":  # ... with the map knowing the true detection rates (upper bound)
+            over = {**over, "pod_oracle": True}
         return tg.TargetPolicy(tg.load(path)[0], temperature=0), {}, over
     raise ValueError(name)
 
