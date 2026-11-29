@@ -12,6 +12,7 @@
 #   F_ITERS=800 sbatch -A <account> scripts/cluster/flight_train.sbatch
 source "$(dirname "$0")/common.sh" 2>/dev/null || source "$SLURM_SUBMIT_DIR/scripts/cluster/common.sh"
 source scripts/cluster/realism.env
+python -c "import skimage" 2>/dev/null || { echo "ERROR: scikit-image missing; on the login node run: source $VENV/bin/activate && pip install scikit-image" >&2; exit 1; }
 F_ITERS=${F_ITERS:-500}
 F_STEPS=${F_STEPS:-2048}            # steps per worker per iteration (0.1 s each)
 OUT=${F_OUT:-$REAL_RUN/flight}
