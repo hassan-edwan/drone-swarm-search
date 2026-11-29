@@ -116,7 +116,19 @@ class FieldScenario:
     # The assumed detection curves are wrong by a different factor at each height and canopy band (S1b):
     # true = modelled x sensor_scale x exp(N(0, pod_mismatch)) per (height, band: open / partial / dense canopy)
     pod_mismatch: float = 0.0
+    pod_team: int = -1  # >= 0: the error belongs to this team's drones and detector, the same on every mission
+    # (plus a small per-mission part); -1: drawn afresh each mission
     learn_pod: bool = False  # the map learns the detection rate per (height, canopy band) from what the drones see
+    pod_calib_n: int = 0  # the team calibrated its detector before: this many passes over known targets per
+    # (height, canopy band), on other days; the map starts from that estimate
+    pod_oracle: bool = False  # the map knows the true detection rates exactly (an upper bound, not realistic)
+    # Hard reality (off by default; rates are assumptions, see docs/ASSUMPTIONS.md "Hard reality"):
+    true_category: str = ""  # the person is really of another category than the map was built for (P3, K4)
+    air_hidden: float = 0.0  # chance a person is where no camera from the air can see them (in a building,
+    # car or culvert, under an overhang or thick brush); ground teams and close looks under the trees still can
+    stealth: float = 0.0  # chance a person is persistently hard to see (camouflage, curled up, in shade): x0.3
+    heli_per_h: float = 0.0  # manned aircraft working the area: holds per hour, each closing a large disc
+    report_wrong: float = 0.0  # chance a mid-search report (witness, ping) points to the wrong place
     # Flight (D)
     endurance_min: float = 45.0  # per battery (D1)
     swap_s: float = 150.0

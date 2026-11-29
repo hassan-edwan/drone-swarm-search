@@ -9,6 +9,9 @@ Methods (name: what it is):
   rule_view         the rule, valuing looks by viewing direction (env.view_value, S2)
   rule_adaptive     the rule with the map estimating sensor quality online (scenario adaptive_map)
   rule_learnpod     the rule with the map learning detection rates per height and canopy band (learn_pod)
+  rule_calib        the rule, the map starting from a calibration of the team's detector (pod_calib_n=40)
+  rule_calib_learn  rule_calib, and learning further from passes over the team's searchers
+  rule_podoracle    the rule with the map knowing the true detection rates (an upper bound)
   planner           the rollout planner (Phase 3)
   planner_team      planner, teammates' future looks simulated, expected time to find
   planner_robust    planner_team, scored on 3 perturbed maps (detection rate, map distortion)
@@ -44,6 +47,12 @@ def make(name):
         return BeliefGreedy(), {}, {**over, "adaptive_map": True}
     if base == "rule_learnpod":
         return BeliefGreedy(), {}, {**over, "learn_pod": True}
+    if base == "rule_calib":
+        return BeliefGreedy(), {}, {**over, "pod_calib_n": 40}
+    if base == "rule_calib_learn":
+        return BeliefGreedy(), {}, {**over, "pod_calib_n": 40, "learn_pod": True}
+    if base == "rule_podoracle":
+        return BeliefGreedy(), {}, {**over, "pod_oracle": True}
     if base == "planner":
         return PlannerPolicy(), {}, over
     if base == "planner_team":

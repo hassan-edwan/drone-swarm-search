@@ -57,6 +57,9 @@ UNDER_RUN_M = 100.0  # horizontal run under the crowns, there and back to a gap
 UNDER_MPS = 2.0  # slow, among trunks
 UNDER_DETECT = 0.9  # thermal at a few metres, no canopy in between; trunks and undergrowth can still hide
 UNDER_FA_DISMISS = 0.97  # an animal or a warm stump is easy to tell apart up close
+POD_MISSION_SD = 0.15  # the part of the detection error that changes from mission to mission (S1b)
+POD_CAL_P = 0.5  # nominal detection chance of one calibration pass over a known target
+POD_DAY_MEAN = 0.75  # mean of the day's conditions (sensor_scale), which calibration averages over
 POD_SHRINK = 2.0  # learned detection rates: evidence (expected detections) a band needs to move off the overall rate
 LINK_TIMEOUT_S = 30.0
 WEATHER_LIMIT = 12.0  # m/s
@@ -177,7 +180,7 @@ class FieldEnv(GridSearchEnv):
         def disc(n):
             return (1 - f(n + 1) / f(n)) / np.maximum(1 - f(1), 1e-9)
         base = self.belief * self.C_model
-        if self.scenario.learn_pod:  # what the drones have seen of their own detection rate at this height
+        if self.pod_map:  # what the drones have learned of their own detection rate at this height
             mc = self.w.map_canopy
             base = base * self.pod_s[k][(mc >= 0.3).astype(int) + (mc >= 0.7).astype(int)]
         if not self.view_value:  # every cell discounted by its looks from straight above at this height
@@ -261,6 +264,18 @@ class FieldEnv(GridSearchEnv):
             mask = np.hypot(xx - cx, yy - cy) <= r
             mask[max(0, w.base[1] - 2):w.base[1] + 3, max(0, w.base[0] - 2):w.base[0] + 3] = False
             self._tfr = (t0, t0 + int(rng.uniform(600, 1200) / fam.step_s), mask)
+        # Manned aircraft working the area (hard reality): drones keep out of a large disc for 10-30 min
+        self._holds = []
+        if sc.heli_per_h > 0:
+            rng_h = np.random.default_rng((sc.seed_world, 19))
+            n_h = rng_h.poisson(sc.heli_per_h * fam.max_steps * fam.step_s / 3600.0)
+            for _ in range(n_h):
+                t0 = int(rng_h.integers(0, fam.max_steps))
+                cx, cy, r = rng_h.integers(0, g), rng_h.integers(0, g), rng_h.uniform(0.25, 0.45) * g
+                mask = np.hypot(xx - cx, yy - cy) <= r
+                mask[max(0, w.base[1] - 2):w.base[1] + 3, max(0, w.base[0] - 2):w.base[0] + 3] = False
+                self._holds.append((t0, t0 + int(rng_h.uniform(600, 1800) / fam.step_s), mask))
+        self.n_hold_steps = 0
         self.nofly = self._nofly_static.copy()
 
         # People and what the drones know.
@@ -335,12 +350,7 @@ class FieldEnv(GridSearchEnv):
         # missions without them run exactly as before.
         self._ev_rng = np.random.default_rng((sc.seed_world, 7))
         # true detection errors per (height, canopy band) (S1b), and the map's estimate of them
-        nb = (len(fam.alt_m), 3)
-        self.pod_true = (np.exp(np.random.default_rng((sc.seed_world, 11)).normal(0.0, sc.pod_mismatch, nb))
-                         if sc.pod_mismatch > 0 else np.ones(nb))
-        self.pod_e, self.pod_o = np.zeros(nb), np.zeros(nb)
-        self.pod_s, self.pod_sg = np.ones(nb), 1.0
-        self.n_pod_trials = 0
+        self._init_pod(sc, len(fam.alt_m))
         self.clues = ev.Clues(w, sc, self.people, self._ev_rng)
         self.others = ev.Others(w, sc, self._ev_rng)
         self._report_t = (int(self._ev_rng.uniform(0.1, 0.8) * fam.max_steps)
@@ -428,6 +438,38 @@ class FieldEnv(GridSearchEnv):
         self.pod_s = np.clip((self.pod_o + POD_SHRINK * sg) / (self.pod_e + POD_SHRINK), 0.2, 1.6)
         self.pod_sg = sg
 
+    def _init_pod(self, sc, n_alt):
+        """True detection errors (S1b) and what the map starts with: the assumed curves, a calibration
+        from earlier flights over known targets, or (upper bound) the truth."""
+        nb = (n_alt, 3)
+        rng_m = np.random.default_rng((sc.seed_world, 11))
+        team = np.ones(nb)
+        if sc.pod_mismatch <= 0:
+            self.pod_true = team
+        elif sc.pod_team >= 0:  # the team's drones and detector, plus a small part that changes per mission
+            team = np.exp(np.random.default_rng((sc.pod_team, 11)).normal(0.0, sc.pod_mismatch, nb))
+            self.pod_true = team * np.exp(rng_m.normal(0.0, POD_MISSION_SD, nb))
+        else:
+            self.pod_true = team = np.exp(rng_m.normal(0.0, sc.pod_mismatch, nb))
+        self.pod_e, self.pod_o = np.zeros(nb), np.zeros(nb)
+        self.pod_s, self.pod_sg = np.ones(nb), 1.0
+        self.n_pod_trials = 0
+        self.pod_map = sc.learn_pod or sc.pod_calib_n > 0 or sc.pod_oracle
+        if sc.pod_oracle:
+            self.pod_s = self.pod_true * sc.sensor_scale
+            self.pod_sg = float(self.pod_s.mean())
+        elif sc.pod_calib_n > 0:
+            # Calibration on other days: passes over a known target with a nominal chance POD_CAL_P each,
+            # under that day's conditions (sensor_scale drawn as in the scenarios); the team's error is
+            # what carries over, not today's conditions.
+            rng_c = np.random.default_rng((sc.pod_team, sc.seed_world, 13))
+            n = sc.pod_calib_n
+            day = rng_c.uniform(0.4, 1.1, nb + (n,))
+            hits = rng_c.random(nb + (n,)) < np.minimum(0.98, POD_CAL_P * team[..., None] * day)
+            self.pod_o = hits.sum(-1).astype(float)
+            self.pod_e = np.full(nb, n * POD_CAL_P * POD_DAY_MEAN)
+            self._pod_refresh()
+
     def hour(self) -> float:
         return self.scenario.hour + self.t * self.fam.step_s / 3600.0
 
@@ -454,6 +496,12 @@ class FieldEnv(GridSearchEnv):
         if self._tfr is not None:
             t0, t1, mask = self._tfr
             self.nofly = self._nofly_static | (mask if t0 <= self.t < t1 else False)
+        holds = getattr(self, "_holds", [])
+        if holds:
+            held = [m for t0, t1, m in holds if t0 <= self.t < t1]
+            base = self.nofly if self._tfr is not None else self._nofly_static
+            self.nofly = base | np.logical_or.reduce(held) if held else base.copy()
+            self.n_hold_steps += int(bool(held))
 
     # ------------------------------------------------------------- belief
     def _mix(self):
@@ -824,6 +872,7 @@ class FieldEnv(GridSearchEnv):
         self._nofly_static = emb(self._nofly_static, False)
         if self._tfr is not None:
             self._tfr = (self._tfr[0], self._tfr[1], emb(self._tfr[2], False))
+        self._holds = [(t0, t1, emb(m, False)) for t0, t1, m in self._holds]
         self.nofly = emb(self.nofly, False)
         self.visited = emb(self.visited, False)
         self.unseen = emb(self.unseen, False)
@@ -1071,6 +1120,8 @@ class FieldEnv(GridSearchEnv):
             cls = sn.view_class(k, ox - r, oy - r)
             seen_i = None
             for i in here:
+                if ppl.air_hidden[i]:
+                    continue  # nothing from the air can see them there
                 o = self.occ_true[cy, cx]
                 if ppl.hiding[i]:
                     o = min(0.95, o * 1.5 + 0.2)
@@ -1127,7 +1178,7 @@ class FieldEnv(GridSearchEnv):
             if k == 0:
                 self.cand_t[my, mx] = -1e9  # checked from low: resolved either way
             p_nom = Gm[oy, ox] * self.C_model[my, mx] * motion * slant
-            if sc.learn_pod:
+            if self.pod_map:
                 bm = self._band(mc[my, mx])
                 s = self.pod_s[k, bm]
             else:
@@ -1146,7 +1197,7 @@ class FieldEnv(GridSearchEnv):
             v.N[cls, my, mx] = n + 1
             v.exp_low += detected * n_est / max(s, 1e-6)  # expected finds with the nominal sensor
             reward += REWARD_DETECT * detected * max(1, self.n_free)
-        if sc.learn_pod:
+        if sc.learn_pod and not sc.pod_oracle:
             self._pod_refresh()
         self._maybe_go_under(a, k, ex, ey, pending_here)
         return reward
@@ -1205,6 +1256,8 @@ class FieldEnv(GridSearchEnv):
         for i in here:
             hide = 0.6 if ppl.hiding[i] else 0.0
             p = UNDER_DETECT * max(ppl.vis[i], ppl.warm[i]) * (1 - hide) * sc.sensor_scale / 0.75
+            if ppl.air_hidden[i]:
+                p *= 0.3  # a close look from under the trees still sometimes gets a view in
             if self.reward_pod:
                 self._pod[a] = self._pod.get(a, 0.0) + min(0.98, p)
             if rng.random() < min(0.98, p):
@@ -1217,7 +1270,7 @@ class FieldEnv(GridSearchEnv):
             self._send(a, v, dict(cell=(ex, ey), alt=0, true=seen_i, t=self.t, p=0.0, drone=a, under=True,
                                   dismiss=UNDER_FA_DISMISS))
         # the map: this spot was checked closely
-        pm = min(0.98, UNDER_DETECT * (self.pod_sg if sc.learn_pod else v.s_est if sc.adaptive_map else 1.0))
+        pm = min(0.98, UNDER_DETECT * (self.pod_sg if self.pod_map else v.s_est if sc.adaptive_map else 1.0))
         detected = self.belief[ey, ex] * pm
         v.B[:, ey, ex] *= 1 - pm
         self.belief[ey, ex] -= detected
@@ -1294,9 +1347,13 @@ class FieldEnv(GridSearchEnv):
             return
         i = int(todo[0])
         self.n_reports += 1
-        if not ppl.outside[i]:
+        wrong = rng.random() < self.scenario.report_wrong
+        if wrong and rng.random() < 0.3:  # wrongly says they are far away
+            ev.reweight(self, self.views["base"], np.ones((g, g)), 4.0)
+        elif wrong or not ppl.outside[i]:
             rad = rng.uniform(300, 1500) / fam.cell_m
-            c = ppl.pos[i] + rng.normal(0, rad / 2, 2)
+            src = ppl.pos[i] if not wrong else rng.integers(0, g, 2)  # wrong: somewhere else entirely
+            c = src + rng.normal(0, rad / 2, 2)
             yy, xx = np.mgrid[0:g, 0:g]
             L = np.where(np.hypot(xx - c[0], yy - c[1]) <= rad, 4.0, 1.0)
             ev.reweight(self, self.views["base"], L, 1.0)

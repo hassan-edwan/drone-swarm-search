@@ -64,9 +64,10 @@ def _norm(mix: dict) -> dict:
     return {k: v / s for k, v in mix.items()}
 
 
-def behaviour_mix(sc) -> dict:
+def behaviour_mix(sc, truth: bool = False) -> dict:
+    """The behaviour mix the map assumes, or (truth=True) the person's real one (true_category)."""
     if sc.family == "wilderness":
-        return _norm(MIX[sc.category])
+        return _norm(MIX[(sc.true_category or sc.category) if truth else sc.category])
     return _norm(MIX[sc.family])
 
 
@@ -263,7 +264,7 @@ class People:
         self.fam = fam
         g = w.g
         n = sc.n_people
-        mix = behaviour_mix(sc)
+        mix = behaviour_mix(sc, truth=True)
         self.pos = np.zeros((n, 2), dtype=int)
         self.outside = np.zeros(n, dtype=bool)
         # Where someone outside the area really is, in this grid's cells (NaN: unknown,
@@ -276,7 +277,7 @@ class People:
         self.injured = rng.random(n) < sc.p_injured
         self.resting = np.zeros(n, dtype=bool)
         self.trapped = np.zeros(n, dtype=bool)
-        cat = lpb.CATEGORIES.get(sc.category, lpb.CATEGORIES["hiker"])
+        cat = lpb.CATEGORIES.get(sc.true_category or sc.category, lpb.CATEGORIES["hiker"])
         p_ev = sc.p_evasive if sc.p_evasive is not None else cat["evasive"]
         p_un = sc.p_unresponsive if sc.p_unresponsive is not None else max(0.0, 1.0 - cat["respond"] - p_ev)
         r = rng.random(n)
@@ -286,6 +287,10 @@ class People:
         elif sc.force == "evasive":
             self.resp[:] = "evasive"
         self.vis = np.clip(np.exp(rng.normal(0.0, 0.4, n)), 0.3, 2.0)  # clothing contrast (P7)
+        # hard reality, on their own random stream so that missions without them run as before
+        rng_h = np.random.default_rng((sc.seed_world, 17))
+        self.air_hidden = rng_h.random(n) < sc.air_hidden
+        self.stealthy = rng_h.random(n) < sc.stealth
         hours = sc.hours_lost
         if sc.family == "wilderness":  # P8: published survival curves by category [K20]
             p_dead = 1.0 - lpb.survival(hours / 24.0, cat["survive_d"])
@@ -296,6 +301,8 @@ class People:
         self.mobile_h = np.array([lpb.sample_mobile_hours(rng, cat["mobile_h"]) for _ in range(n)])
         hypo = rng.random(n) < sc.hypothermic
         self.warm = np.where(dead, 0.15, np.where(hypo, 0.5, 1.0))
+        self.vis = np.where(self.stealthy, 0.3 * self.vis, self.vis)
+        self.warm = np.where(self.stealthy, 0.3 * self.warm, self.warm)
         self.dead = dead
         self.injured |= dead
         self.resp[dead] = "unresponsive"

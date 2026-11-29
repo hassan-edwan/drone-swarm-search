@@ -135,6 +135,47 @@ Evaluated separately (`scripts/evaluate.py --field`, wilderness missions):
 
 Plus `wild_mix`, `urban_mix`, `flood_mix_heldout` and `wild_mix_adaptive_map`.
 
+## Hard reality
+
+In the conditions above, the truth is drawn from the same statistics the
+drones' map is built from, with small errors. That favours a search that
+follows the map. Real searches often break it in the ways below. Each is an
+option, off by default; the rates are assumptions (`swarmsearch/evaluate.py`,
+`HARD`). Conditions: `wild_hard_reality`, `urban_hard_reality` and
+`real_catoctin_hard_reality` (all six together), and `wild_hr_<effect>` (one
+at a time).
+
+| # | What happens | Option | In the hard-reality conditions |
+|---|---|---|---|
+| 1 | The person is not who the map assumes: another category, or a distance far from the statistics | `true_category`, `d50_scale`, `p_off_model` | Another category in 35% of wilderness missions; distance log-sd 0.8 (normally 0.35), clipped ×0.25–4; 20–50% follow no known behaviour (normally 5–30%) |
+| 2 | Places no camera from the air can see: buildings, cars, culverts, overhangs, thick brush | `air_hidden` | 15% of people (urban 30%); ground teams can still find them, and a close look under the trees sees them at 0.3× |
+| 3 | Misses that repeat: camouflage, curled up, in shade | `stealth` | 25% of people seen at 0.3× in colour and thermal, on every look |
+| 4 | Manned aircraft working the area | `heli_per_h` | 0.5 holds an hour, each closing a disc of 25–45% of the area's width for 10–30 min |
+| 5 | The person is outside the search area | `p_outside` | 10–25% extra (normally 0–5%) |
+| 6 | Reports that are wrong | `p_report`, `report_wrong` | A report in 60% of missions, 40% of them wrong (a wrong place, or "far away") |
+
+### Detection rates that are wrong, and calibration (S1b)
+
+`pod_mismatch` makes the true detection chance differ from the assumed
+curves by a separate factor at each height and canopy band (open, partial,
+dense). With `pod_team`, that error belongs to the team's drones and
+detector, the same on every mission (plus a per-mission part, log-sd 0.15).
+Conditions `wild_pod_wrong`, `urban_pod_wrong`, `flood_pod_wrong` and
+`real_catoctin_pod_wrong` use 20 teams and log-sd 0.6.
+
+What the map can do about it:
+
+- `pod_calib_n`: the team calibrated its detector on earlier flights, with
+  this many passes over a known target per height and band, on days of
+  varying conditions. The map starts from that estimate.
+- `learn_pod`: during the mission, every pass over one of the team's own
+  tracked searchers is a detection test with a known answer. Finds are not
+  used: too few finds can mean a weak sensor or a person who is not where
+  the map says, and the two cannot be told apart. Within one mission this
+  evidence is thin (passes over a searcher in about a third of missions).
+- `pod_oracle`: the map knows the true rates (an upper bound, not
+  realistic).
+
 ## Field checks for a production test
 
 What a real test can measure to calibrate the rows marked *calibrate* (with
