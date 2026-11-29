@@ -166,6 +166,11 @@ FIELD_CONDITIONS = {
     "wild_hard_late_start": _field("wilderness", hours_lost=12.0),
     "wild_hard_radio": _field("wilderness", comm_range_m=300.0, rtb_on_link_loss=True, always_linked=False),
     "wild_hard_off_model": _field("wilderness", force="off_model"),
+    # the assumed detection curves wrong by a different factor per height and canopy band (S1b)
+    "wild_pod_wrong": _field("wilderness", pod_mismatch=0.6),
+    "urban_pod_wrong": _field("urban", pod_mismatch=0.6),
+    "flood_pod_wrong": _field("flood", pod_mismatch=0.6),
+    "real_catoctin_pod_wrong": _site("sites/catoctin/site.npz", pod_mismatch=0.6),
 }
 # M8 mission suite for Phase 2 (docs/MISSIONS.md): one effect turned up at a
 # time on top of the randomised family, so a result can be traced to a cause.

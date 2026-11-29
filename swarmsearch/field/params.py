@@ -113,6 +113,10 @@ class FieldScenario:
     review_s: float = 20.0  # seconds per review (S5)
     op_miss: float = 0.1  # base chance a reviewer misses a true detection (S5)
     adaptive_map: bool = False  # the team software estimates sensor quality online (M3)
+    # The assumed detection curves are wrong by a different factor at each height and canopy band (S1b):
+    # true = modelled x sensor_scale x exp(N(0, pod_mismatch)) per (height, band: open / partial / dense canopy)
+    pod_mismatch: float = 0.0
+    learn_pod: bool = False  # the map learns the detection rate per (height, canopy band) from what the drones see
     # Flight (D)
     endurance_min: float = 45.0  # per battery (D1)
     swap_s: float = 150.0

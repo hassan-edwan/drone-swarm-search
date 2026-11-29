@@ -8,6 +8,7 @@ Methods (name: what it is):
   rule              BeliefGreedy (the reference: list it first)
   rule_view         the rule, valuing looks by viewing direction (env.view_value, S2)
   rule_adaptive     the rule with the map estimating sensor quality online (scenario adaptive_map)
+  rule_learnpod     the rule with the map learning detection rates per height and canopy band (learn_pod)
   planner           the rollout planner (Phase 3)
   planner_team      planner, teammates' future looks simulated, expected time to find
   planner_robust    planner_team, scored on 3 perturbed maps (detection rate, map distortion)
@@ -41,6 +42,8 @@ def make(name):
         return BeliefGreedy(), {"view_value": True}, over
     if base == "rule_adaptive":
         return BeliefGreedy(), {}, {**over, "adaptive_map": True}
+    if base == "rule_learnpod":
+        return BeliefGreedy(), {}, {**over, "learn_pod": True}
     if base == "planner":
         return PlannerPolicy(), {}, over
     if base == "planner_team":
@@ -49,7 +52,10 @@ def make(name):
         return PlannerPolicy(team=True, objective="time", robust=3), {}, over
     if base.startswith("targets:"):
         from swarmsearch import targets as tg
-        return tg.TargetPolicy(tg.load(base[8:])[0], temperature=0), {}, over
+        path, _, opt = base[8:].partition("@")
+        if opt == "learnpod":  # a saved target policy with the map learning detection rates
+            over = {**over, "learn_pod": True}
+        return tg.TargetPolicy(tg.load(path)[0], temperature=0), {}, over
     raise ValueError(name)
 
 

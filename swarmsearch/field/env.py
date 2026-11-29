@@ -57,6 +57,7 @@ UNDER_RUN_M = 100.0  # horizontal run under the crowns, there and back to a gap
 UNDER_MPS = 2.0  # slow, among trunks
 UNDER_DETECT = 0.9  # thermal at a few metres, no canopy in between; trunks and undergrowth can still hide
 UNDER_FA_DISMISS = 0.97  # an animal or a warm stump is easy to tell apart up close
+POD_SHRINK = 2.0  # learned detection rates: evidence (expected detections) a band needs to move off the overall rate
 LINK_TIMEOUT_S = 30.0
 WEATHER_LIMIT = 12.0  # m/s
 TEAM_MPS = 1.0
@@ -176,6 +177,9 @@ class FieldEnv(GridSearchEnv):
         def disc(n):
             return (1 - f(n + 1) / f(n)) / np.maximum(1 - f(1), 1e-9)
         base = self.belief * self.C_model
+        if self.scenario.learn_pod:  # what the drones have seen of their own detection rate at this height
+            mc = self.w.map_canopy
+            base = base * self.pod_s[k][(mc >= 0.3).astype(int) + (mc >= 0.7).astype(int)]
         if not self.view_value:  # every cell discounted by its looks from straight above at this height
             return footprint_sum(base * disc(self._v.N[k * sn.N_CLASS + 4]), self._v.map.G[k])
         # each cell of the footprint discounted by its looks from the direction it would be seen from
@@ -330,6 +334,13 @@ class FieldEnv(GridSearchEnv):
         # Evidence and others in the area (K7, S8), on their own random stream so that
         # missions without them run exactly as before.
         self._ev_rng = np.random.default_rng((sc.seed_world, 7))
+        # true detection errors per (height, canopy band) (S1b), and the map's estimate of them
+        nb = (len(fam.alt_m), 3)
+        self.pod_true = (np.exp(np.random.default_rng((sc.seed_world, 11)).normal(0.0, sc.pod_mismatch, nb))
+                         if sc.pod_mismatch > 0 else np.ones(nb))
+        self.pod_e, self.pod_o = np.zeros(nb), np.zeros(nb)
+        self.pod_s, self.pod_sg = np.ones(nb), 1.0
+        self.n_pod_trials = 0
         self.clues = ev.Clues(w, sc, self.people, self._ev_rng)
         self.others = ev.Others(w, sc, self._ev_rng)
         self._report_t = (int(self._ev_rng.uniform(0.1, 0.8) * fam.max_steps)
@@ -401,6 +412,22 @@ class FieldEnv(GridSearchEnv):
         order = trail[np.argsort(d)]
         return [(int(x), int(y)) for y, x in order[: 4 * w.g]]
 
+    @staticmethod
+    def _band(c) -> int:
+        """Canopy band of a cell: 0 open (< 30% cover), 1 partial, 2 dense (>= 70%)."""
+        return int(c >= 0.3) + int(c >= 0.7)
+
+    def _pod_refresh(self):
+        """The map's detection-rate multipliers per (height, canopy band), from what the drones saw of
+        targets whose position is known (the team's own tracked searchers): sightings against what the
+        assumed curves expected, each band shrunk towards the overall rate. Finds are not used: too few
+        finds can mean a weak sensor or a person who is not where the map says, and the two cannot be
+        told apart."""
+        E, O = float(self.pod_e.sum()), float(self.pod_o.sum())
+        sg = float(np.clip((O + 1.0) / (E + 1.0), 0.3, 1.4))
+        self.pod_s = np.clip((self.pod_o + POD_SHRINK * sg) / (self.pod_e + POD_SHRINK), 0.2, 1.6)
+        self.pod_sg = sg
+
     def hour(self) -> float:
         return self.scenario.hour + self.t * self.fam.step_s / 3600.0
 
@@ -419,6 +446,7 @@ class FieldEnv(GridSearchEnv):
         rgb_m, th_m = sn.conditions(w.map_canopy, map_rubble, self.smoke, self.water, self.hour(), sc.air_c,
                                     self.rain_on, sc.canopy_model)
         self.C_model = np.maximum(rgb_m, th_m)
+        self.C_rgb_m, self.C_th_m = rgb_m, th_m
         self.occ_true = sn.occlusion(w.canopy, w.rubble | self.collapsed, sc.canopy_model)
         self.occ_model = sn.occlusion(w.map_canopy, map_rubble, sc.canopy_model)
         self.FA_true = sn.false_alarm_rate(sc.family, w.canopy, w.rubble | self.collapsed, self.hour(),
@@ -1055,7 +1083,8 @@ class FieldEnv(GridSearchEnv):
                 post = sn_posture(ppl, i)
                 rgb = self.C_rgb[cy, cx] * ppl.vis[i] * (2.0 if ppl.signalling[i] else 1.0)
                 th = self.C_th[cy, cx] * ppl.warm[i]
-                p = Gt[oy, ox] * max(rgb, th) * post * motion * slant * sc.sensor_scale
+                p = (Gt[oy, ox] * max(rgb, th) * post * motion * slant * sc.sensor_scale
+                     * self.pod_true[k, self._band(w.canopy[cy, cx])])
                 if self.reward_pod:  # expected detection of this person by this look
                     self._pod[a] = self._pod.get(a, 0.0) + min(0.98, p / max(1e-6, 1 - o))
                 if rng.random() < min(0.98, p / max(1e-6, 1 - o)):
@@ -1087,7 +1116,8 @@ class FieldEnv(GridSearchEnv):
         Gm = v.map.G[k, ey, ex]
         reward = 0.0
         n_est = self.n_est
-        s = v.s_est if sc.adaptive_map else 1.0
+        s0 = v.s_est if sc.adaptive_map else 1.0
+        mc = self.w.map_canopy
         for oy, ox in zip(*np.nonzero(Gm)):
             mx, my = ex + ox - r, ey + oy - r
             self.last_searched[my, mx] = self.t
@@ -1097,6 +1127,11 @@ class FieldEnv(GridSearchEnv):
             if k == 0:
                 self.cand_t[my, mx] = -1e9  # checked from low: resolved either way
             p_nom = Gm[oy, ox] * self.C_model[my, mx] * motion * slant
+            if sc.learn_pod:
+                bm = self._band(mc[my, mx])
+                s = self.pod_s[k, bm]
+            else:
+                s = s0
             p = min(0.98, p_nom * s)
             o = self.occ_model[my, mx]
             pl = min(0.98, p / max(1e-6, 1 - o))
@@ -1111,6 +1146,8 @@ class FieldEnv(GridSearchEnv):
             v.N[cls, my, mx] = n + 1
             v.exp_low += detected * n_est / max(s, 1e-6)  # expected finds with the nominal sensor
             reward += REWARD_DETECT * detected * max(1, self.n_free)
+        if sc.learn_pod:
+            self._pod_refresh()
         self._maybe_go_under(a, k, ex, ey, pending_here)
         return reward
 
@@ -1180,7 +1217,7 @@ class FieldEnv(GridSearchEnv):
             self._send(a, v, dict(cell=(ex, ey), alt=0, true=seen_i, t=self.t, p=0.0, drone=a, under=True,
                                   dismiss=UNDER_FA_DISMISS))
         # the map: this spot was checked closely
-        pm = min(0.98, UNDER_DETECT * (v.s_est if sc.adaptive_map else 1.0))
+        pm = min(0.98, UNDER_DETECT * (self.pod_sg if sc.learn_pod else v.s_est if sc.adaptive_map else 1.0))
         detected = self.belief[ey, ex] * pm
         v.B[:, ey, ex] *= 1 - pm
         self.belief[ey, ex] -= detected
@@ -1205,7 +1242,8 @@ class FieldEnv(GridSearchEnv):
             kinds = here.get((cx, cy), [])
             if not clues and not kinds:
                 continue
-            base = Gt[oy, ox] * factor * sc.sensor_scale * (1 - self.occ_true[cy, cx])
+            bt = self._band(self.w.canopy[cy, cx])
+            base = Gt[oy, ox] * factor * sc.sensor_scale * self.pod_true[k, bt] * (1 - self.occ_true[cy, cx])
             rx, ry = int(np.clip(cx + ex - tx, 0, g - 1)), int(np.clip(cy + ey - ty, 0, g - 1))
             for j in clues:
                 if rng.random() < min(0.98, base * self.C_rgb[cy, cx] * ev.CLUE_VIS):
@@ -1215,7 +1253,17 @@ class FieldEnv(GridSearchEnv):
             for kind in kinds:
                 la_rgb, la_th, dismiss = ev.LOOKS[kind]
                 p = base * max(self.C_rgb[cy, cx] * la_rgb, self.C_th[cy, cx] * la_th)
-                if rng.random() < min(0.98, p):
+                seen = rng.random() < min(0.98, p)
+                if kind == "searcher" and sc.learn_pod:
+                    # A known target: the team knows where its searchers are, so every look over one is a
+                    # detection trial with a known answer: did the camera flag them, against the assumed chance
+                    bm = self._band(self.w.map_canopy[cy, cx])
+                    pm = (Gt[oy, ox] * factor * (1 - self.occ_model[cy, cx])
+                          * max(self.C_rgb_m[cy, cx] * la_rgb, self.C_th_m[cy, cx] * la_th))
+                    self.pod_e[k, bm] += min(0.98, pm)
+                    self.pod_o[k, bm] += float(seen)
+                    self.n_pod_trials += 1
+                if seen:
                     reports.add((rx, ry))
                     if self._known_spot(v, rx, ry):
                         continue
