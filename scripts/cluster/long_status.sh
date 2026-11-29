@@ -1,15 +1,19 @@
 #!/bin/bash
-# Progress of the long target-policy run(s) (scripts/cluster/realism_long.sbatch):
-# queue state, iteration and time left, every validation against the rule, and the final comparison.
-#   bash scripts/cluster/long_status.sh            # all runs in runs/realism/long_*
+# Progress of the target-policy training runs (realism_long.sbatch: runs/realism/long_*;
+# realism_hardtrain.sbatch: runs/realism/hardtrain) and the evaluation-only job (realism_hard.sbatch:
+# runs/realism/hard): queue state, iteration and time left, every validation against the rule, comparisons.
+#   bash scripts/cluster/long_status.sh            # everything
 #   bash scripts/cluster/long_status.sh 400        # if you set L_ITERS to something other than 400
-TOTAL=${1:-${L_ITERS:-400}}
 cd "${SWARM_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}" || exit 1
 echo "=== queue"
-squeue --me --name=swarm-long -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
-for D in runs/realism/long_*/; do
-  D=${D%/}; [ -d "$D" ] || { echo "no runs/realism/long_* yet"; exit 0; }
+squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
+for D in runs/realism/long_*/ runs/realism/hardtrain/; do
+  D=${D%/}; [ -d "$D" ] || continue
   echo; echo "=== $D"
+  case $D in
+    */hardtrain) TOTAL=${H_ITERS:-240}; JOB=swarm-hardtrain ;;
+    *) TOTAL=${1:-${L_ITERS:-400}}; JOB=swarm-long ;;
+  esac
   TL=$D/train_log.csv; VL=$D/val_log.csv
   if [ -f "$TL" ] && [ "$(wc -l < "$TL")" -gt 1 ]; then
     python3 - "$TL" "$TOTAL" <<'PY'
@@ -38,8 +42,8 @@ for r in rows:
     print(f"  iter {int(r['iter']):4d}: {100*float(r['vs_rule']):+5.1f} ± {100*float(r['vs_rule_se']):.1f}{mark}")
 PY
   fi
-  LOG=$(ls -t logs/swarm-long-*.out 2>/dev/null | head -1)
-  if [ -f "$D/compare.json" ]; then
+  LOG=$(ls -t logs/$JOB-*.out 2>/dev/null | head -1)
+  if [ -f "$D/compare.json" ] || [ -f "$D/compare_hard.json" ]; then
     echo "final comparison (done):"; [ -n "$LOG" ] && grep -A40 '^| Condition' "$LOG" | grep '^|\|missions'
   else
     echo "final comparison: not yet (runs after training)"
@@ -49,3 +53,15 @@ PY
     [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
   fi
 done
+
+D=runs/realism/hard
+if [ -d "$D" ]; then
+  echo; echo "=== $D (evaluation only)"
+  LOG=$(ls -t logs/swarm-hard-*.out 2>/dev/null | head -1)
+  for f in pod hard; do [ -f "$D/$f.json" ] && echo "$f.json: done" || echo "$f.json: not yet"; done
+  [ -n "$LOG" ] && grep '^|\|missions' "$LOG"
+  if [ -n "$LOG" ]; then
+    E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
+    [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
+  fi
+fi
