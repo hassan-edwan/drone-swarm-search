@@ -1,1 +1,1 @@
-19b896026da6ac31a94145e7ae729a9e7a951a46 Sun Nov 29 17:54:36 2026 +0000 progress.sh: status of all cluster runs, then push the results
+b3c877ff2a387e075eb22090da4ca429ccf4a2b3 Mon Nov 30 16:06:36 2026 +0000 sync.sh: pull the code, show run progress, push results, one passphrase
