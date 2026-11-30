@@ -2,7 +2,7 @@
 # Push the cluster's results (logs, tables, settings; no model weights) to GitHub, on their own branch,
 # without touching the checkouts that jobs are running from.
 #
-#   bash scripts/cluster/push_results.sh                    # both checkouts (see DIRS below)
+#   bash scripts/cluster/push_results.sh                    # this checkout and the usual ones (DIRS below)
 #   bash scripts/cluster/push_results.sh ~/some-checkout    # just these
 #   BRANCH=hpc-results MAX_MB=5 bash scripts/cluster/push_results.sh
 #
@@ -15,7 +15,13 @@ set -euo pipefail
 BRANCH=${BRANCH:-hpc-results}
 MAX_MB=${MAX_MB:-5}                 # skip any file bigger than this (GitHub refuses > 100 MB)
 DIRS=("$@")
-[ ${#DIRS[@]} -eq 0 ] && DIRS=("$HOME/drone-swarm-search" "$HOME/drone-swarm-search-p4")
+if [ ${#DIRS[@]} -eq 0 ]; then  # the checkout this script is in, and the usual ones
+  HERE_REPO=$(cd "$(dirname "$0")/../.." && pwd -P)
+  DIRS=("$HERE_REPO")
+  for d in "$HOME/drone-swarm-search" "$HOME/drone-swarm-search-p4"; do
+    [ -d "$d" ] && [ "$(cd "$d" && pwd -P)" != "$HERE_REPO" ] && DIRS+=("$d")
+  done
+fi
 REPO=$(cd "${DIRS[0]}" && git rev-parse --show-toplevel)
 WT=$(mktemp -d "${TMPDIR:-/tmp}/push-results.XXXXXX")
 cleanup() { git -C "$REPO" worktree remove --force "$WT" 2>/dev/null || rm -rf "$WT"; git -C "$REPO" branch -qD tmp-results 2>/dev/null || true; }

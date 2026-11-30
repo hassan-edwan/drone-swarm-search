@@ -4,7 +4,8 @@
 # runs/realism/hard): queue state, iteration and time left, every validation against the rule, comparisons.
 #   bash scripts/cluster/long_status.sh            # everything
 #   bash scripts/cluster/long_status.sh 400        # if you set L_ITERS to something other than 400
-cd "${SWARM_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}" || exit 1
+cd "$(cd "$(dirname "$0")/../.." && pwd)" || exit 1   # the checkout this script is in
+echo "=== checkout: $PWD"
 echo "=== queue"
 squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
 for D in runs/realism/long_*/ runs/realism/hardtrain/; do
