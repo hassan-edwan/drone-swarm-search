@@ -106,12 +106,29 @@ class Outcome:
 class Worlds:
     """The map, real-world draws and the planner, loaded once (shared by forked workers)."""
 
-    def __init__(self, site="sites/catoctin_west", truth_seeds=(1,), cache_dir=None):
+    def __init__(self, site="sites/catoctin_west", truth_seeds=(1,), cache_dir=None,
+                 fine_from="sites/catoctin/fine1.npz", shift=(2000.0, 0.0)):
         import json
+        import os
         from pathlib import Path
         S = Path(site)
-        self.M = w3.load(S / "world_map.npz")
         H, B = json.load(open(S / "hazards.json")), json.load(open(S / "buildings.json"))
+        pm = S / "world_map.npz"
+        if pm.exists():
+            self.M = w3.load(pm)
+        else:  # build the map from the full-density lidar (scripts/cluster/setup_realism.sh fetches it; not in git)
+            fine = Path(fine_from)
+            cands = [fine.with_name("fine_points.npz"),
+                     Path(os.path.expanduser("~/drone-swarm-search")) / fine.parent / "fine_points.npz"]
+            pts = next((c for c in cands if c.exists()), None)
+            if pts is None:
+                raise FileNotFoundError(f"no {pm} and no lidar points to build it from (looked for {cands}); "
+                                        "run scripts/cluster/setup_realism.sh on a login node")
+            self.M = w3.build_map(fine, pts, S / "buildings.json", S / "hazards.json", shift=tuple(shift))
+            try:
+                w3.save(self.M, pm)
+            except OSError:
+                pass
         self.T = {}
         cache = Path(cache_dir) if cache_dir else S
         for s in truth_seeds:
