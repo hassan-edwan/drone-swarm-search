@@ -1,1 +1,1 @@
-913025b3dc642e9a25aa1c1a869d272c21823902 Mon Nov 30 18:24:20 2026 +0000 run.sh: update the code and (re)submit whatever is not queued, running or finished
+3165060f5c4a06aabb3c337d2cf36c7f2f32c178 Mon Nov 30 22:39:42 2026 +0000 Status and push work from any checkout (the one the script is in, plus the usual two)

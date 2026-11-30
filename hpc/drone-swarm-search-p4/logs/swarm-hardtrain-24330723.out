@@ -50,3 +50,44 @@ start: runs/realism/pbt/m04  settings: --kl-rule 0.03 --ent-coef 0.0054873873701
 [targets] iter 42/240 decisions 11066 found 0.48 kl 0.0675 ent 2.765 7756s
 [targets] iter 43/240 decisions 11810 found 0.47 kl 0.0545 ent 2.680 7910s
 [targets] iter 44/240 decisions 11475 found 0.51 kl 0.0450 ent 2.816 8062s
+[targets] iter 45/240 decisions 10483 found 0.41 kl 0.0446 ent 2.856 8227s
+[targets] iter 46/240 decisions 11826 found 0.41 kl 0.0568 ent 2.826 8402s
+[targets] iter 47/240 decisions 9899 found 0.54 kl 0.0699 ent 2.987 8566s
+[targets] iter 48/240 decisions 11329 found 0.45 kl 0.0698 ent 2.752 8745s
+[targets] iter 49/240 decisions 10985 found 0.43 kl 0.0529 ent 2.789 8926s
+[targets] iter 50/240 decisions 9845 found 0.46 kl 0.0489 ent 2.839 9065s
+[targets] iter 51/240 decisions 10890 found 0.46 kl 0.0560 ent 2.828 9216s
+[targets] iter 52/240 decisions 11809 found 0.50 kl 0.0508 ent 2.703 9378s
+[targets] iter 53/240 decisions 10371 found 0.44 kl 0.0539 ent 2.716 9508s
+[targets] iter 54/240 decisions 11883 found 0.44 kl 0.0434 ent 2.695 9655s
+[targets] iter 55/240 decisions 10361 found 0.37 kl 0.0483 ent 2.515 9810s
+[targets] iter 56/240 decisions 11898 found 0.45 kl 0.0490 ent 2.801 9953s
+[targets] iter 57/240 decisions 10090 found 0.45 kl 0.0520 ent 2.813 10101s
+[targets] iter 58/240 decisions 9742 found 0.42 kl 0.0476 ent 2.861 10252s
+[targets] iter 59/240 decisions 10455 found 0.44 kl 0.0548 ent 2.778 10390s
+[targets] iter 60/240 decisions 11142 found 0.43 kl 0.0433 ent 2.679 10554s
+[targets] validation: {'wilderness': 0.2483, 'urban': 0.5501, 'score': 0.3992, 'vs_rule': 0.0123, 'vs_rule_se': 0.0131} (best 0.422)
+[targets] iter 61/240 decisions 11233 found 0.48 kl 0.0466 ent 2.753 10768s
+[targets] iter 62/240 decisions 11069 found 0.50 kl 0.0369 ent 2.910 10915s
+[targets] iter 63/240 decisions 11348 found 0.39 kl 0.0382 ent 2.829 11065s
+[targets] iter 64/240 decisions 12105 found 0.47 kl 0.0418 ent 2.876 11241s
+[targets] iter 65/240 decisions 10774 found 0.47 kl 0.0294 ent 2.877 11390s
+[targets] iter 66/240 decisions 8357 found 0.44 kl 0.0299 ent 2.849 11494s
+[targets] iter 67/240 decisions 10442 found 0.44 kl 0.0357 ent 2.721 11649s
+[targets] iter 68/240 decisions 10736 found 0.45 kl 0.0272 ent 2.936 11795s
+[targets] iter 69/240 decisions 9497 found 0.46 kl 0.0374 ent 2.878 11926s
+[targets] iter 70/240 decisions 9436 found 0.41 kl 0.0468 ent 2.759 12088s
+Traceback (most recent call last):
+  File "/home/hedwan/drone-swarm-search-p4/scripts/train_targets.py", line 41, in <module>
+    main()
+  File "/home/hedwan/drone-swarm-search-p4/scripts/train_targets.py", line 37, in main
+    train(cfg, a.out, init=a.init, resume=a.resume)
+  File "/home/hedwan/drone-swarm-search-p4/swarmsearch/targets_train.py", line 367, in train
+    tg.save(os.path.join(out_dir, "model.pt"), net, dict(iter=it + 1, cfg=asdict(cfg)))
+  File "/home/hedwan/drone-swarm-search-p4/swarmsearch/targets.py", line 201, in save
+    torch.save(d, tmp)
+  File "/home/hedwan/drone-swarm-search/.venv/lib/python3.10/site-packages/torch/serialization.py", line 1002, in save
+    with _open_zipfile_writer(f) as opened_zipfile:
+  File "/home/hedwan/drone-swarm-search/.venv/lib/python3.10/site-packages/torch/serialization.py", line 834, in __exit__
+    self.file_like.write_end_of_file()
+RuntimeError: basic_ios::clear: iostream error

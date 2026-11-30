@@ -1,0 +1,12 @@
+Loading python/gcc/11.3.0/nocuda/linux-rhel8-zen2/3.10.10
+  Loading requirement: gcc/11.3.0
+python: /home/hedwan/drone-swarm-search/.venv/bin/python
+settings: POLICY_ARCH=mlp PLAN=--plan-feats FAMILIES=wilderness urban SEEDS=0 1 2 RL_STEPS=100000000 N_ENVS=128 CPUS=128 RUN=runs/phase2
+Traceback (most recent call last):
+  File "/home/hedwan/drone-swarm-search-p4/scripts/train_flight.py", line 305, in <module>
+    main()
+  File "/home/hedwan/drone-swarm-search-p4/scripts/train_flight.py", line 185, in main
+    _W = lf.Worlds(truth_seeds=tuple(a.train_truths) + tuple(a.val_truths))
+  File "/home/hedwan/drone-swarm-search-p4/swarmsearch/learned_flight.py", line 125, in __init__
+    raise FileNotFoundError(f"no {pm} and no lidar points to build it from (looked for {cands}); "
+FileNotFoundError: no sites/catoctin_west/world_map.npz and no lidar points to build it from (looked for [PosixPath('sites/catoctin/fine_points.npz'), PosixPath('/home/hedwan/drone-swarm-search/sites/catoctin/fine_points.npz')]); run scripts/cluster/setup_realism.sh on a login node
