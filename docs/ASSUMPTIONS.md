@@ -176,7 +176,7 @@ What the map can do about it:
 - `pod_oracle`: the map knows the true rates (an upper bound, not
   realistic).
 
-### Results (cluster job 24330724, 300 missions per condition, same missions for every method)
+### Results (cluster, `realism_hard.sbatch`; 300 missions per condition, same missions for every method)
 
 Wrong detection rates; each method's difference from the rule (assumed
 curves), in points of share found:
