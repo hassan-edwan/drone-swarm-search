@@ -1,0 +1,49 @@
+Loading python/gcc/11.3.0/nocuda/linux-rhel8-zen2/3.10.10
+  Loading requirement: gcc/11.3.0
+python: /home/hedwan/drone-swarm-search/.venv/bin/python
+settings: POLICY_ARCH=mlp PLAN=--plan-feats FAMILIES=wilderness urban SEEDS=0 1 2 RL_STEPS=100000000 N_ENVS=128 CPUS=128 RUN=runs/phase2
+start: runs/realism/pbt/m04  settings: --kl-rule 0.03 --ent-coef 0.005487387370160444 --lr 0.00019782760385623257 --gamma 0.99 --pod-weight 0.17565562060255901 --cf-decisions 4 --replay-share 0.25  hard share: 0.5  wrong-detection share: 0.33  out: runs/realism/hardtrain
+[targets] validation at start: {'wilderness': 0.2742, 'urban': 0.5704, 'score': 0.4223, 'vs_rule': 0.0354, 'vs_rule_se': 0.0119}
+[targets] iter 1/240 decisions 12064 found 0.44 kl 0.0000 ent 0.000 353s
+[targets] iter 2/240 decisions 13070 found 0.43 kl 0.0000 ent 0.000 524s
+[targets] iter 3/240 decisions 12686 found 0.35 kl 0.0000 ent 0.000 748s
+[targets] iter 4/240 decisions 12836 found 0.45 kl 0.0910 ent 2.685 921s
+[targets] iter 5/240 decisions 13064 found 0.39 kl 0.0889 ent 2.795 1122s
+[targets] iter 6/240 decisions 11968 found 0.42 kl 0.0892 ent 2.596 1326s
+[targets] iter 7/240 decisions 13497 found 0.47 kl 0.0767 ent 2.691 1515s
+[targets] iter 8/240 decisions 12902 found 0.44 kl 0.0858 ent 2.610 1710s
+[targets] iter 9/240 decisions 11734 found 0.40 kl 0.0781 ent 2.612 1922s
+[targets] iter 10/240 decisions 12719 found 0.40 kl 0.0630 ent 2.672 2092s
+[targets] iter 11/240 decisions 11382 found 0.43 kl 0.0502 ent 2.539 2247s
+[targets] iter 12/240 decisions 10875 found 0.41 kl 0.0446 ent 2.733 2443s
+[targets] iter 13/240 decisions 11694 found 0.39 kl 0.0436 ent 2.662 2616s
+[targets] iter 14/240 decisions 12367 found 0.42 kl 0.0305 ent 2.713 2780s
+[targets] iter 15/240 decisions 12424 found 0.42 kl 0.0300 ent 2.888 2967s
+[targets] iter 16/240 decisions 11882 found 0.37 kl 0.0278 ent 2.638 3161s
+[targets] iter 17/240 decisions 11989 found 0.40 kl 0.0270 ent 2.856 3346s
+[targets] iter 18/240 decisions 12958 found 0.44 kl 0.0301 ent 2.731 3532s
+[targets] iter 19/240 decisions 11346 found 0.46 kl 0.0415 ent 2.794 3717s
+[targets] iter 20/240 decisions 12209 found 0.38 kl 0.0641 ent 2.728 3916s
+[targets] validation: {'wilderness': 0.2767, 'urban': 0.5212, 'score': 0.399, 'vs_rule': 0.012, 'vs_rule_se': 0.0133} (best 0.422)
+[targets] iter 21/240 decisions 10629 found 0.43 kl 0.0472 ent 2.782 4160s
+[targets] iter 22/240 decisions 12275 found 0.47 kl 0.0414 ent 2.775 4328s
+[targets] iter 23/240 decisions 10680 found 0.42 kl 0.0550 ent 2.665 4506s
+[targets] iter 24/240 decisions 10274 found 0.47 kl 0.0556 ent 2.649 4668s
+[targets] iter 25/240 decisions 13109 found 0.43 kl 0.0565 ent 2.700 4852s
+[targets] iter 26/240 decisions 12562 found 0.45 kl 0.0583 ent 2.570 5031s
+[targets] iter 27/240 decisions 11534 found 0.38 kl 0.0480 ent 2.826 5233s
+[targets] iter 28/240 decisions 13547 found 0.39 kl 0.0662 ent 2.727 5419s
+[targets] iter 29/240 decisions 12557 found 0.40 kl 0.0652 ent 2.636 5613s
+[targets] iter 30/240 decisions 11585 found 0.49 kl 0.0744 ent 2.781 5778s
+[targets] iter 31/240 decisions 9594 found 0.43 kl 0.0796 ent 2.680 5928s
+[targets] iter 32/240 decisions 12876 found 0.45 kl 0.0674 ent 2.726 6117s
+[targets] iter 33/240 decisions 11397 found 0.51 kl 0.0745 ent 2.756 6267s
+[targets] iter 34/240 decisions 11718 found 0.43 kl 0.0783 ent 2.858 6429s
+[targets] iter 35/240 decisions 10782 found 0.47 kl 0.0945 ent 2.796 6572s
+[targets] iter 36/240 decisions 11624 found 0.42 kl 0.0883 ent 2.716 6719s
+[targets] iter 37/240 decisions 11309 found 0.38 kl 0.0840 ent 2.830 6900s
+[targets] iter 38/240 decisions 11476 found 0.43 kl 0.0888 ent 2.781 7063s
+[targets] iter 39/240 decisions 11879 found 0.45 kl 0.0788 ent 2.781 7229s
+[targets] iter 40/240 decisions 11673 found 0.49 kl 0.0668 ent 2.790 7387s
+[targets] validation: {'wilderness': 0.2692, 'urban': 0.5389, 'score': 0.404, 'vs_rule': 0.0171, 'vs_rule_se': 0.0135} (best 0.422)
+[targets] iter 41/240 decisions 10811 found 0.50 kl 0.0587 ent 2.770 7612s

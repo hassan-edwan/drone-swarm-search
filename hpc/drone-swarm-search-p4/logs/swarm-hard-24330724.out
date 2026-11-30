@@ -1,0 +1,52 @@
+Loading python/gcc/11.3.0/nocuda/linux-rhel8-zen2/3.10.10
+  Loading requirement: gcc/11.3.0
+python: /home/hedwan/drone-swarm-search/.venv/bin/python
+settings: POLICY_ARCH=mlp PLAN=--plan-feats FAMILIES=wilderness urban SEEDS=0 1 2 RL_STEPS=100000000 N_ENVS=128 CPUS=128 RUN=runs/phase2
+| Condition | Method | Found | vs rule (paired) | Time-weighted find | s / mission |
+|---|---|---|---|---|---|
+| wild_pod_wrong | rule | 0.296 |  | 0.777 | 7 |
+| wild_pod_wrong | rule_calib | 0.284 | -0.012 ± 0.018 | 0.781 | 6 |
+| wild_pod_wrong | rule_calib_learn | 0.281 | -0.015 ± 0.018 | 0.779 | 6 |
+| wild_pod_wrong | rule_podoracle | 0.287 | -0.009 ± 0.017 | 0.766 | 6 |
+| wild_pod_wrong | targets:runs/realism/hard/policy.pt | 0.304 | +0.008 ± 0.020 | 0.765 | 14 |
+| wild_pod_wrong | targets:runs/realism/hard/policy.pt@calib | 0.317 | +0.021 ± 0.021 | 0.757 | 14 |
+| urban_pod_wrong | rule | 0.703 |  | 0.497 | 8 |
+| urban_pod_wrong | rule_calib | 0.720 | +0.017 ± 0.011 | 0.476 | 8 |
+| urban_pod_wrong | rule_calib_learn | 0.716 | +0.013 ± 0.011 | 0.480 | 8 |
+| urban_pod_wrong | rule_podoracle | 0.709 | +0.006 ± 0.012 | 0.482 | 8 |
+| urban_pod_wrong | targets:runs/realism/hard/policy.pt | 0.727 | +0.024 ± 0.011 | 0.466 | 9 |
+| urban_pod_wrong | targets:runs/realism/hard/policy.pt@calib | 0.714 | +0.011 ± 0.012 | 0.475 | 9 |
+| flood_pod_wrong | rule | 0.472 |  | 0.688 | 6 |
+| flood_pod_wrong | rule_calib | 0.516 | +0.044 ± 0.013 | 0.659 | 6 |
+| flood_pod_wrong | rule_calib_learn | 0.508 | +0.036 ± 0.013 | 0.664 | 6 |
+| flood_pod_wrong | rule_podoracle | 0.509 | +0.037 ± 0.012 | 0.662 | 6 |
+| flood_pod_wrong | targets:runs/realism/hard/policy.pt | 0.483 | +0.011 ± 0.012 | 0.679 | 8 |
+| flood_pod_wrong | targets:runs/realism/hard/policy.pt@calib | 0.505 | +0.033 ± 0.013 | 0.653 | 8 |
+| real_catoctin_pod_wrong | rule | 0.094 |  | 0.929 | 4 |
+| real_catoctin_pod_wrong | rule_calib | 0.096 | +0.002 ± 0.011 | 0.923 | 4 |
+| real_catoctin_pod_wrong | rule_calib_learn | 0.096 | +0.002 ± 0.011 | 0.923 | 4 |
+| real_catoctin_pod_wrong | rule_podoracle | 0.106 | +0.011 ± 0.014 | 0.931 | 4 |
+| real_catoctin_pod_wrong | targets:runs/realism/hard/policy.pt | 0.112 | +0.017 ± 0.012 | 0.924 | 10 |
+| real_catoctin_pod_wrong | targets:runs/realism/hard/policy.pt@calib | 0.112 | +0.018 ± 0.013 | 0.923 | 8 |
+(7200 missions, 419 s)
+| Condition | Method | Found | vs rule (paired) | Time-weighted find | s / mission |
+|---|---|---|---|---|---|
+| wild_hard_reality | rule | 0.212 |  | 0.849 | 7 |
+| wild_hard_reality | targets:runs/realism/hard/policy.pt | 0.211 | -0.001 ± 0.018 | 0.859 | 15 |
+| urban_hard_reality | rule | 0.459 |  | 0.676 | 8 |
+| urban_hard_reality | targets:runs/realism/hard/policy.pt | 0.469 | +0.010 ± 0.010 | 0.657 | 10 |
+| real_catoctin_hard_reality | rule | 0.094 |  | 0.934 | 4 |
+| real_catoctin_hard_reality | targets:runs/realism/hard/policy.pt | 0.082 | -0.013 ± 0.013 | 0.941 | 10 |
+| wild_hr_prior | rule | 0.318 |  | 0.756 | 7 |
+| wild_hr_prior | targets:runs/realism/hard/policy.pt | 0.311 | -0.007 ± 0.021 | 0.765 | 14 |
+| wild_hr_hidden | rule | 0.279 |  | 0.785 | 7 |
+| wild_hr_hidden | targets:runs/realism/hard/policy.pt | 0.310 | +0.031 ± 0.019 | 0.763 | 14 |
+| wild_hr_stealth | rule | 0.286 |  | 0.787 | 7 |
+| wild_hr_stealth | targets:runs/realism/hard/policy.pt | 0.277 | -0.009 ± 0.023 | 0.790 | 15 |
+| wild_hr_heli | rule | 0.302 |  | 0.769 | 6 |
+| wild_hr_heli | targets:runs/realism/hard/policy.pt | 0.328 | +0.026 ± 0.021 | 0.756 | 14 |
+| wild_hr_outside | rule | 0.234 |  | 0.819 | 7 |
+| wild_hr_outside | targets:runs/realism/hard/policy.pt | 0.258 | +0.024 ± 0.019 | 0.805 | 15 |
+| wild_hr_reports | rule | 0.321 |  | 0.761 | 6 |
+| wild_hr_reports | targets:runs/realism/hard/policy.pt | 0.321 | -0.001 ± 0.021 | 0.755 | 14 |
+(5400 missions, 455 s)
