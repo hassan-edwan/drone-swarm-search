@@ -176,6 +176,46 @@ What the map can do about it:
 - `pod_oracle`: the map knows the true rates (an upper bound, not
   realistic).
 
+### Results (cluster job 24330724, 300 missions per condition, same missions for every method)
+
+Wrong detection rates; each method's difference from the rule (assumed
+curves), in points of share found:
+
+| Condition | Rule | Calibrated | Calibrated + learning | True rates known | Member 4 | Member 4, calibrated |
+|---|---|---|---|---|---|---|
+| Wilderness | 29.6% | −1.2 ± 1.8 | −1.5 ± 1.8 | −0.9 ± 1.7 | +0.8 ± 2.0 | +2.1 ± 2.1 |
+| Urban | 70.3% | +1.7 ± 1.1 | +1.3 ± 1.1 | +0.6 ± 1.2 | +2.4 ± 1.1 | +1.1 ± 1.2 |
+| Flood | 47.2% | **+4.4 ± 1.3** | +3.6 ± 1.3 | +3.7 ± 1.2 | +1.1 ± 1.2 | +3.3 ± 1.3 |
+| Catoctin | 9.4% | +0.2 ± 1.1 | +0.2 ± 1.1 | +1.1 ± 1.4 | +1.7 ± 1.2 | +1.8 ± 1.3 |
+
+A calibration gets what knowing the true rates is worth. That is a lot in
+flood (+4.4, 3.4 standard errors) and little elsewhere. Learning during
+the mission adds nothing. Calibrating is cheap and never clearly hurts, so
+it should be the default for a fielded team.
+
+Hard reality: the rule against member 4.
+
+| Condition | Rule | Member 4 |
+|---|---|---|
+| All six, wilderness | 21.2% (normally 30.6%) | −0.1 ± 1.8 |
+| All six, urban | 45.9% (normally 71.9%) | +1.0 ± 1.0 |
+| All six, Catoctin | 9.4% | −1.3 ± 1.3 |
+| 1 wrong category / distance | 31.8% | −0.7 ± 2.1 |
+| 2 hidden from the air | 27.9% | +3.1 ± 1.9 |
+| 3 hard to see | 28.6% | −0.9 ± 2.3 |
+| 4 aircraft holds | 30.2% | +2.6 ± 2.1 |
+| 5 outside the area | 23.4% | +2.4 ± 1.9 |
+| 6 wrong reports | 32.1% | −0.1 ± 2.1 |
+
+- **Together, the six effects cut the rule's share found by about a third
+  in wilderness and urban.**
+- **The person outside the area and people hidden from the air hurt most.**
+- **A wrong category or distance, and wrong reports, barely hurt.** The
+  map's mix of hypotheses absorbs them.
+- **Member 4, trained on missions without these effects, keeps no
+  advantage when all six act together.** Training on them is
+  `realism_hardtrain.sbatch`.
+
 ## Field checks for a production test
 
 What a real test can measure to calibrate the rows marked *calibrate* (with
