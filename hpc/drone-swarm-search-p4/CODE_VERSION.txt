@@ -1,1 +1,1 @@
-b3c877ff2a387e075eb22090da4ca429ccf4a2b3 Mon Nov 30 16:06:36 2026 +0000 sync.sh: pull the code, show run progress, push results, one passphrase
+913025b3dc642e9a25aa1c1a869d272c21823902 Mon Nov 30 18:24:20 2026 +0000 run.sh: update the code and (re)submit whatever is not queued, running or finished

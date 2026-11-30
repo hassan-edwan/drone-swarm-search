@@ -47,3 +47,6 @@ start: runs/realism/pbt/m04  settings: --kl-rule 0.03 --ent-coef 0.0054873873701
 [targets] iter 40/240 decisions 11673 found 0.49 kl 0.0668 ent 2.790 7387s
 [targets] validation: {'wilderness': 0.2692, 'urban': 0.5389, 'score': 0.404, 'vs_rule': 0.0171, 'vs_rule_se': 0.0135} (best 0.422)
 [targets] iter 41/240 decisions 10811 found 0.50 kl 0.0587 ent 2.770 7612s
+[targets] iter 42/240 decisions 11066 found 0.48 kl 0.0675 ent 2.765 7756s
+[targets] iter 43/240 decisions 11810 found 0.47 kl 0.0545 ent 2.680 7910s
+[targets] iter 44/240 decisions 11475 found 0.51 kl 0.0450 ent 2.816 8062s
