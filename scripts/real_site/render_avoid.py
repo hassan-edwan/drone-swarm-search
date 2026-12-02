@@ -489,6 +489,10 @@ def state(rec, t):
 
 
 def heading_at(rec, k):
+    if "yaw" in rec:  # recorded heading (the learned controller can fly sideways)
+        P = rec["P"]
+        v = P[min(len(P) - 1, k + 1)] - P[max(0, k - 1)]
+        return float(rec["yaw"][k]), v
     P = rec["P"]
     for d in range(1, 40):
         a, b = P[max(0, k - d)], P[min(len(P) - 1, k + d)]
@@ -626,8 +630,11 @@ def make(job):
         dc.rectangle([lx, y + 3, lx + 14, y + 15], fill=c, outline=(200, 200, 200))
         dc.text((lx + 20, y), txt, font=font(14), fill=(200, 200, 200))
     # --- captions
-    dc.text((16, 8), f"Detect and avoid under the trees  ·  t = {t:4.1f} s", font=font(26, True), fill=(255, 255, 255))
+    dc.text((16, 8), f"{rec.get('title', 'Detect and avoid under the trees')}  ·  t = {t:4.1f} s", font=font(26, True),
+            fill=(255, 255, 255))
     sub = f"{MODE_TXT.get(mode, mode)}  ·  {agl:.1f} m above the ground"
+    if rec.get("subtitle"):
+        sub = f"{rec['subtitle']}  ·  {agl:.1f} m above the ground"
     dc.text((16, 44), sub, font=font(18), fill=(255, 205, 120) if banner else (210, 210, 210))
     if banner:
         dc.rectangle([0, TOP, LW, TOP + 46], fill=(150, 20, 15))
@@ -682,12 +689,16 @@ def main():
     ap.add_argument("--style", choices=["realistic", "voxel"], default="realistic",
                     help="realistic: trees, trunks, wires and buildings drawn as they look (fitted to the same 1 m "
                          "voxels); voxel: the voxels themselves, coloured by kind")
-    ap.add_argument("--rec", default="", help="reuse a flight saved by an earlier run (skips flying it again)")
+    ap.add_argument("--rec", default="", help="reuse a flight saved by an earlier run (skips flying it again), or "
+                    "one recorded by record_learned.py")
+    ap.add_argument("--title", default="", help="headline (default: Detect and avoid under the trees)")
     a = ap.parse_args()
     S = Path(a.site)
     M, T = worlds(S, a.fine_from, a.shift, a.world)
     t0 = time.time()
     rec = pickle.load(open(a.rec, "rb")) if a.rec else fly(a, M, T)
+    if a.title:
+        rec["title"] = a.title
     print(f"check {a.check}: {rec['outcome']}, reached {rec['reached']}, {rec['replans']} re-plans, "
           f"{rec['time_s']:.0f} s (planned {rec['planned_s']:.0f} s), detected {rec['detected']}, "
           f"events {[(e[0], round(e[1], 1)) for e in rec['events']]} ({time.time() - t0:.0f}s)", flush=True)
