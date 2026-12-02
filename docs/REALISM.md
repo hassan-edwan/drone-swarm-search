@@ -645,8 +645,34 @@ With GPS only, the learned controller got within 5 m on 83% of flights;
 both baselines managed 12.5%. The baselines re-plan on positions that GPS
 moves by metres. The learned controller steers by what it sees around it.
 Collisions are not yet reliably zero; with 48 flights, one collision is
-2%. The cluster run (`scripts/cluster/flight_train.sbatch`: 120 workers,
-500 iterations, 200 validation flights) is meant to settle that.
+2%.
+
+**Cluster result** (`scripts/cluster/flight_train.sbatch`: 500 iterations
+of 2,048 steps per worker, about 2.6 h; 200 held-out flights on the east
+half with other forest seeds, half with GPS; best.pt is from iteration 280):
+
+| Method | Within 5 m | Within 15 m | Collided | Gave up | Time to the close look |
+|---|---|---|---|---|---|
+| Current method | 19% | 55% | 0.5% | 76% | 29 s |
+| Same, tighter clearances | 33.5% | 61% | 1% | 49% | 36 s |
+| **Learned** | **95%** | 95.5% | 1% | 0% | 21 s |
+
+| Navigation | Current method | Tighter clearances | Learned |
+|---|---|---|---|
+| Visual odometry | 27% | 47% | 93% |
+| GPS only | 11% | 20% | 97% |
+
+- **The learned controller reaches the spot about five times as often as
+  the current method, and faster.** The current method gives up when its
+  re-planned route is blocked by what the drone sees; the learned one
+  keeps edging through the gaps.
+- **Collisions are about 1%, the same as the baselines,** not zero. All
+  three share the same safety layer; the remaining hits are mostly
+  sideways contacts with foliage outside the camera's view.
+- **Validation was flat after about iteration 100** (92–95% close,
+  1–3% collided over 200 flights); more training would not change much.
+- Still in simulation: the obstacles, sensing and wind are this
+  simulator's. A software-in-the-loop flight (ArduPilot) is the next check.
 
 Two fixes on the way, both matching how real drones fly:
 

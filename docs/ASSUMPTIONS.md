@@ -213,8 +213,17 @@ Hard reality: the rule against member 4.
 - **A wrong category or distance, and wrong reports, barely hurt.** The
   map's mix of hypotheses absorbs them.
 - **Member 4, trained on missions without these effects, keeps no
-  advantage when all six act together.** Training on them is
-  `realism_hardtrain.sbatch`.
+  advantage when all six act together.**
+- **Training on them did not help either** (`realism_hardtrain.sbatch`,
+  240 iterations from member 4 with half the missions hard and a third
+  with wrong detection rates). With the usual hold toward the rule, every
+  validation fell 2 points below the start; with a hold three times
+  tighter and half the learning rate, it stayed level (−1 to +2 points,
+  each ±1.3). Neither beat member 4, so best.pt stayed member 4. On 300
+  hard missions per condition the final model was −1.6 ± 0.9 points
+  (urban) to +0.1 (wilderness) against the rule. The rule's advantage
+  here is that it updates the map from what is actually seen; a learned
+  correction trained on one world does not transfer to a harder one.
 
 ## Field checks for a production test
 
