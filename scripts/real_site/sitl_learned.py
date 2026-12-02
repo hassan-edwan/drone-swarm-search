@@ -311,6 +311,9 @@ def fly_one(job):
                    min_clear=float(r.min_clear), within15=bool(d <= 15.0 and r.outcome != "collided"),
                    ctrl_dt=float(np.mean(dts)), ctrl_dt_max=float(np.max(dts)),
                    latency_ms=1000 * float(np.mean(lat)) if lat else 0.0,
+                   latency_med_ms=1000 * float(np.median(lat)) if lat else 0.0,
+                   latency_p95_ms=1000 * float(np.percentile(lat, 95)) if lat else 0.0,
+                   ctrl_dt_med=float(np.median(dts)),
                    vel_err=float(np.mean(verr)), replans=planner.replans if planner else 0,
                    wall_s=round(time.time() - w0, 1), track=track)
         return row
