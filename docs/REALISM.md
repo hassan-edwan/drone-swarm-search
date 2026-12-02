@@ -667,8 +667,8 @@ half with other forest seeds, half with GPS; best.pt is from iteration 280):
   re-planned route is blocked by what the drone sees; the learned one
   keeps edging through the gaps.
 - **Collisions are about 1%, the same as the baselines,** not zero. All
-  three share the same safety layer; the remaining hits are mostly
-  sideways contacts with foliage outside the camera's view.
+  three share the same safety layer. The learned controller's two hits
+  in 200 flights: foliage (visual odometry) and a structure (GPS).
 - **Validation was flat after about iteration 100** (92–95% close,
   1–3% collided over 200 flights); more training would not change much.
 - Still in simulation: the obstacles, sensing and wind are this

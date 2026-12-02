@@ -221,9 +221,7 @@ Hard reality: the rule against member 4.
   tighter and half the learning rate, it stayed level (−1 to +2 points,
   each ±1.3). Neither beat member 4, so best.pt stayed member 4. On 300
   hard missions per condition the final model was −1.6 ± 0.9 points
-  (urban) to +0.1 (wilderness) against the rule. The rule's advantage
-  here is that it updates the map from what is actually seen; a learned
-  correction trained on one world does not transfer to a harder one.
+  (urban) to +0.1 (wilderness) against the rule.
 
 ## Field checks for a production test
 
