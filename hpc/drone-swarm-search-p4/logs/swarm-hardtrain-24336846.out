@@ -1,0 +1,300 @@
+Loading python/gcc/11.3.0/nocuda/linux-rhel8-zen2/3.10.10
+  Loading requirement: gcc/11.3.0
+python: /home/hedwan/drone-swarm-search/.venv/bin/python
+settings: POLICY_ARCH=mlp PLAN=--plan-feats FAMILIES=wilderness urban SEEDS=0 1 2 RL_STEPS=100000000 N_ENVS=128 CPUS=128 RUN=runs/phase2
+start: runs/realism/pbt/m04  settings: --kl-rule 0.1 --ent-coef 0.005487387370160444 --lr 0.00013188506923748837 --gamma 0.99 --pod-weight 0.17565562060255901 --cf-decisions 4 --replay-share 0.25  hard share: 0.5  wrong-detection share: 0.33  out: runs/realism/hardtrain_kl01
+[targets] validation at start: {'wilderness': 0.2742, 'urban': 0.5704, 'score': 0.4223, 'vs_rule': 0.0354, 'vs_rule_se': 0.0119}
+[targets] iter 1/240 decisions 12064 found 0.44 kl 0.0000 ent 0.000 358s
+[targets] iter 2/240 decisions 13012 found 0.44 kl 0.0000 ent 0.000 527s
+[targets] iter 3/240 decisions 13315 found 0.38 kl 0.0000 ent 0.000 722s
+[targets] iter 4/240 decisions 13214 found 0.37 kl 0.0724 ent 2.652 912s
+[targets] iter 5/240 decisions 12407 found 0.38 kl 0.0490 ent 2.718 1101s
+[targets] iter 6/240 decisions 11642 found 0.43 kl 0.0364 ent 2.712 1285s
+[targets] iter 7/240 decisions 12408 found 0.41 kl 0.0278 ent 2.614 1468s
+[targets] iter 8/240 decisions 11218 found 0.46 kl 0.0238 ent 2.713 1639s
+[targets] iter 9/240 decisions 13295 found 0.42 kl 0.0161 ent 2.724 1832s
+[targets] iter 10/240 decisions 11665 found 0.42 kl 0.0155 ent 2.695 2018s
+[targets] iter 11/240 decisions 11391 found 0.44 kl 0.0146 ent 2.636 2183s
+[targets] iter 12/240 decisions 11619 found 0.45 kl 0.0117 ent 2.777 2380s
+[targets] iter 13/240 decisions 12578 found 0.42 kl 0.0126 ent 2.844 2562s
+[targets] iter 14/240 decisions 11065 found 0.42 kl 0.0148 ent 2.555 2728s
+[targets] iter 15/240 decisions 10478 found 0.47 kl 0.0128 ent 2.527 2898s
+[targets] iter 16/240 decisions 13017 found 0.42 kl 0.0100 ent 2.786 3085s
+[targets] iter 17/240 decisions 11390 found 0.48 kl 0.0108 ent 2.690 3235s
+[targets] iter 18/240 decisions 12225 found 0.38 kl 0.0087 ent 2.740 3423s
+[targets] iter 19/240 decisions 11196 found 0.41 kl 0.0088 ent 2.742 3569s
+[targets] iter 20/240 decisions 11013 found 0.41 kl 0.0082 ent 2.799 3776s
+[targets] validation: {'wilderness': 0.235, 'urban': 0.5478, 'score': 0.3914, 'vs_rule': 0.0045, 'vs_rule_se': 0.0134} (best 0.422)
+[targets] iter 21/240 decisions 12483 found 0.39 kl 0.0073 ent 2.686 4076s
+[targets] iter 22/240 decisions 11269 found 0.37 kl 0.0102 ent 2.722 4267s
+[targets] iter 23/240 decisions 12602 found 0.36 kl 0.0109 ent 2.724 4472s
+[targets] iter 24/240 decisions 11253 found 0.49 kl 0.0131 ent 2.604 4621s
+[targets] iter 25/240 decisions 11596 found 0.47 kl 0.0144 ent 2.772 4790s
+[targets] iter 26/240 decisions 10569 found 0.46 kl 0.0179 ent 2.758 4939s
+[targets] iter 27/240 decisions 10681 found 0.42 kl 0.0232 ent 2.724 5090s
+[targets] iter 28/240 decisions 10961 found 0.45 kl 0.0196 ent 2.754 5250s
+[targets] iter 29/240 decisions 12417 found 0.47 kl 0.0126 ent 2.809 5409s
+[targets] iter 30/240 decisions 10509 found 0.37 kl 0.0163 ent 2.752 5563s
+[targets] iter 31/240 decisions 12196 found 0.43 kl 0.0131 ent 2.954 5769s
+[targets] iter 32/240 decisions 11228 found 0.42 kl 0.0156 ent 2.786 5950s
+[targets] iter 33/240 decisions 12948 found 0.46 kl 0.0101 ent 2.866 6113s
+[targets] iter 34/240 decisions 12413 found 0.46 kl 0.0106 ent 2.818 6286s
+[targets] iter 35/240 decisions 11798 found 0.50 kl 0.0159 ent 2.754 6434s
+[targets] iter 36/240 decisions 11389 found 0.40 kl 0.0142 ent 2.771 6594s
+[targets] iter 37/240 decisions 11149 found 0.43 kl 0.0121 ent 2.728 6762s
+[targets] iter 38/240 decisions 11451 found 0.38 kl 0.0104 ent 2.927 6948s
+[targets] iter 39/240 decisions 10827 found 0.43 kl 0.0083 ent 2.642 7107s
+[targets] iter 40/240 decisions 10705 found 0.38 kl 0.0092 ent 2.762 7283s
+[targets] validation: {'wilderness': 0.2325, 'urban': 0.5444, 'score': 0.3885, 'vs_rule': 0.0016, 'vs_rule_se': 0.0133} (best 0.422)
+[targets] iter 41/240 decisions 11183 found 0.46 kl 0.0115 ent 2.925 7507s
+[targets] iter 42/240 decisions 10699 found 0.44 kl 0.0117 ent 2.809 7658s
+[targets] iter 43/240 decisions 11383 found 0.42 kl 0.0105 ent 2.879 7837s
+[targets] iter 44/240 decisions 11108 found 0.42 kl 0.0105 ent 2.777 8017s
+[targets] iter 45/240 decisions 11812 found 0.42 kl 0.0128 ent 2.807 8199s
+[targets] iter 46/240 decisions 10620 found 0.48 kl 0.0127 ent 2.846 8350s
+[targets] iter 47/240 decisions 10207 found 0.40 kl 0.0132 ent 2.682 8489s
+[targets] iter 48/240 decisions 9982 found 0.44 kl 0.0140 ent 2.784 8620s
+[targets] iter 49/240 decisions 11975 found 0.43 kl 0.0134 ent 2.843 8798s
+[targets] iter 50/240 decisions 12297 found 0.44 kl 0.0136 ent 2.938 8976s
+[targets] iter 51/240 decisions 11874 found 0.45 kl 0.0163 ent 2.989 9140s
+[targets] iter 52/240 decisions 10707 found 0.48 kl 0.0166 ent 2.823 9285s
+[targets] iter 53/240 decisions 10811 found 0.46 kl 0.0195 ent 2.750 9454s
+[targets] iter 54/240 decisions 10857 found 0.46 kl 0.0227 ent 2.728 9588s
+[targets] iter 55/240 decisions 11048 found 0.43 kl 0.0171 ent 2.782 9727s
+[targets] iter 56/240 decisions 10984 found 0.46 kl 0.0233 ent 2.719 9896s
+[targets] iter 57/240 decisions 9984 found 0.46 kl 0.0270 ent 2.838 10047s
+[targets] iter 58/240 decisions 9864 found 0.50 kl 0.0210 ent 2.847 10181s
+[targets] iter 59/240 decisions 11896 found 0.38 kl 0.0174 ent 2.889 10372s
+[targets] iter 60/240 decisions 12005 found 0.47 kl 0.0223 ent 2.782 10523s
+[targets] validation: {'wilderness': 0.2458, 'urban': 0.5337, 'score': 0.3898, 'vs_rule': 0.0029, 'vs_rule_se': 0.0119} (best 0.422)
+[targets] iter 61/240 decisions 10372 found 0.47 kl 0.0201 ent 2.742 10775s
+[targets] iter 62/240 decisions 11733 found 0.49 kl 0.0205 ent 2.878 10953s
+[targets] iter 63/240 decisions 10407 found 0.51 kl 0.0245 ent 2.795 11097s
+[targets] iter 64/240 decisions 11278 found 0.43 kl 0.0323 ent 2.738 11272s
+[targets] iter 65/240 decisions 11311 found 0.37 kl 0.0216 ent 2.795 11433s
+[targets] iter 66/240 decisions 10025 found 0.45 kl 0.0215 ent 2.796 11588s
+[targets] iter 67/240 decisions 10711 found 0.41 kl 0.0201 ent 2.831 11758s
+[targets] iter 68/240 decisions 10413 found 0.43 kl 0.0178 ent 2.890 11912s
+[targets] iter 69/240 decisions 11730 found 0.42 kl 0.0156 ent 2.674 12083s
+[targets] iter 70/240 decisions 10099 found 0.47 kl 0.0202 ent 2.795 12209s
+[targets] iter 71/240 decisions 10985 found 0.39 kl 0.0203 ent 2.674 12373s
+[targets] iter 72/240 decisions 11241 found 0.40 kl 0.0184 ent 2.760 12564s
+[targets] iter 73/240 decisions 11027 found 0.45 kl 0.0241 ent 2.812 12727s
+[targets] iter 74/240 decisions 10641 found 0.49 kl 0.0231 ent 2.799 12858s
+[targets] iter 75/240 decisions 10894 found 0.49 kl 0.0170 ent 2.797 13036s
+[targets] iter 76/240 decisions 10521 found 0.49 kl 0.0231 ent 2.664 13172s
+[targets] iter 77/240 decisions 10627 found 0.55 kl 0.0245 ent 2.814 13300s
+[targets] iter 78/240 decisions 10484 found 0.41 kl 0.0202 ent 2.778 13482s
+[targets] iter 79/240 decisions 10392 found 0.45 kl 0.0232 ent 2.792 13618s
+[targets] iter 80/240 decisions 11561 found 0.49 kl 0.0231 ent 2.891 13766s
+[targets] validation: {'wilderness': 0.23, 'urban': 0.5367, 'score': 0.3834, 'vs_rule': -0.0036, 'vs_rule_se': 0.0123} (best 0.422)
+[targets] iter 81/240 decisions 11823 found 0.47 kl 0.0202 ent 2.779 14001s
+[targets] iter 82/240 decisions 11581 found 0.50 kl 0.0242 ent 2.775 14192s
+[targets] iter 83/240 decisions 11049 found 0.43 kl 0.0269 ent 2.841 14361s
+[targets] iter 84/240 decisions 10404 found 0.43 kl 0.0209 ent 2.753 14534s
+[targets] iter 85/240 decisions 12101 found 0.45 kl 0.0225 ent 2.690 14704s
+[targets] iter 86/240 decisions 10666 found 0.41 kl 0.0248 ent 2.863 14856s
+[targets] iter 87/240 decisions 11208 found 0.48 kl 0.0249 ent 2.771 15010s
+[targets] iter 88/240 decisions 11794 found 0.47 kl 0.0319 ent 2.814 15195s
+[targets] iter 89/240 decisions 11729 found 0.52 kl 0.0333 ent 2.816 15320s
+[targets] iter 90/240 decisions 11199 found 0.42 kl 0.0252 ent 2.615 15487s
+[targets] iter 91/240 decisions 10610 found 0.41 kl 0.0305 ent 2.705 15656s
+[targets] iter 92/240 decisions 13427 found 0.36 kl 0.0302 ent 2.817 15843s
+[targets] iter 93/240 decisions 10571 found 0.44 kl 0.0373 ent 2.723 15997s
+[targets] iter 94/240 decisions 10724 found 0.40 kl 0.0257 ent 2.602 16139s
+[targets] iter 95/240 decisions 9137 found 0.41 kl 0.0300 ent 2.685 16288s
+[targets] iter 96/240 decisions 10590 found 0.47 kl 0.0286 ent 2.732 16444s
+[targets] iter 97/240 decisions 11028 found 0.41 kl 0.0337 ent 2.771 16589s
+[targets] iter 98/240 decisions 9852 found 0.46 kl 0.0371 ent 2.732 16716s
+[targets] iter 99/240 decisions 9643 found 0.47 kl 0.0337 ent 2.808 16848s
+[targets] iter 100/240 decisions 10476 found 0.43 kl 0.0410 ent 2.701 16990s
+[targets] validation: {'wilderness': 0.2492, 'urban': 0.5414, 'score': 0.3953, 'vs_rule': 0.0084, 'vs_rule_se': 0.013} (best 0.422)
+[targets] iter 101/240 decisions 12008 found 0.45 kl 0.0408 ent 2.843 17251s
+[targets] iter 102/240 decisions 10929 found 0.45 kl 0.0439 ent 2.868 17386s
+[targets] iter 103/240 decisions 10474 found 0.45 kl 0.0308 ent 2.685 17534s
+[targets] iter 104/240 decisions 11224 found 0.42 kl 0.0336 ent 2.462 17695s
+[targets] iter 105/240 decisions 11399 found 0.45 kl 0.0295 ent 2.720 17892s
+[targets] iter 106/240 decisions 10257 found 0.49 kl 0.0320 ent 2.782 18053s
+[targets] iter 107/240 decisions 10856 found 0.49 kl 0.0398 ent 2.708 18179s
+[targets] iter 108/240 decisions 12409 found 0.40 kl 0.0294 ent 2.772 18342s
+[targets] iter 109/240 decisions 11069 found 0.43 kl 0.0305 ent 2.814 18500s
+[targets] iter 110/240 decisions 10560 found 0.44 kl 0.0292 ent 2.627 18644s
+[targets] iter 111/240 decisions 11018 found 0.51 kl 0.0292 ent 2.725 18795s
+[targets] iter 112/240 decisions 12381 found 0.48 kl 0.0362 ent 2.931 18977s
+[targets] iter 113/240 decisions 12109 found 0.45 kl 0.0355 ent 2.763 19135s
+[targets] iter 114/240 decisions 11383 found 0.45 kl 0.0306 ent 2.862 19303s
+[targets] iter 115/240 decisions 10966 found 0.45 kl 0.0317 ent 2.747 19493s
+[targets] iter 116/240 decisions 11264 found 0.46 kl 0.0385 ent 2.765 19665s
+[targets] iter 117/240 decisions 10714 found 0.50 kl 0.0418 ent 2.727 19804s
+[targets] iter 118/240 decisions 11215 found 0.47 kl 0.0450 ent 2.788 19959s
+[targets] iter 119/240 decisions 10276 found 0.40 kl 0.0463 ent 2.617 20111s
+[targets] iter 120/240 decisions 10628 found 0.55 kl 0.0483 ent 2.732 20276s
+[targets] validation: {'wilderness': 0.2592, 'urban': 0.5562, 'score': 0.4077, 'vs_rule': 0.0208, 'vs_rule_se': 0.0132} (best 0.422)
+[targets] iter 121/240 decisions 11042 found 0.41 kl 0.0537 ent 2.839 20535s
+[targets] iter 122/240 decisions 9771 found 0.45 kl 0.0496 ent 2.758 20686s
+[targets] iter 123/240 decisions 12123 found 0.46 kl 0.0479 ent 2.729 20879s
+[targets] iter 124/240 decisions 11650 found 0.45 kl 0.0445 ent 2.730 21035s
+[targets] iter 125/240 decisions 10899 found 0.45 kl 0.0448 ent 2.632 21196s
+[targets] iter 126/240 decisions 10083 found 0.44 kl 0.0559 ent 2.722 21358s
+[targets] iter 127/240 decisions 11604 found 0.46 kl 0.0708 ent 2.593 21505s
+[targets] iter 128/240 decisions 11231 found 0.46 kl 0.0604 ent 2.623 21673s
+[targets] iter 129/240 decisions 12181 found 0.43 kl 0.0353 ent 2.766 21867s
+[targets] iter 130/240 decisions 10550 found 0.42 kl 0.0374 ent 2.740 22040s
+[targets] iter 131/240 decisions 10548 found 0.44 kl 0.0404 ent 2.765 22199s
+[targets] iter 132/240 decisions 11443 found 0.49 kl 0.0366 ent 2.772 22369s
+[targets] iter 133/240 decisions 10109 found 0.47 kl 0.0387 ent 2.811 22531s
+[targets] iter 134/240 decisions 11387 found 0.41 kl 0.0311 ent 2.715 22720s
+[targets] iter 135/240 decisions 11274 found 0.43 kl 0.0279 ent 2.779 22889s
+[targets] iter 136/240 decisions 10537 found 0.49 kl 0.0324 ent 2.906 23050s
+[targets] iter 137/240 decisions 10600 found 0.45 kl 0.0374 ent 2.737 23217s
+[targets] iter 138/240 decisions 12652 found 0.44 kl 0.0449 ent 2.725 23401s
+[targets] iter 139/240 decisions 10796 found 0.46 kl 0.0555 ent 2.627 23551s
+[targets] iter 140/240 decisions 11477 found 0.44 kl 0.0476 ent 2.616 23710s
+[targets] validation: {'wilderness': 0.23, 'urban': 0.5231, 'score': 0.3765, 'vs_rule': -0.0104, 'vs_rule_se': 0.0117} (best 0.422)
+[targets] iter 141/240 decisions 10125 found 0.46 kl 0.0501 ent 2.719 23939s
+[targets] iter 142/240 decisions 11497 found 0.40 kl 0.0446 ent 2.751 24113s
+[targets] iter 143/240 decisions 10651 found 0.46 kl 0.0495 ent 2.704 24248s
+[targets] iter 144/240 decisions 11108 found 0.44 kl 0.0563 ent 2.597 24390s
+[targets] iter 145/240 decisions 10664 found 0.49 kl 0.0594 ent 2.822 24532s
+[targets] iter 146/240 decisions 11956 found 0.50 kl 0.0418 ent 2.751 24712s
+[targets] iter 147/240 decisions 10205 found 0.52 kl 0.0535 ent 2.717 24867s
+[targets] iter 148/240 decisions 11419 found 0.50 kl 0.0495 ent 2.650 25029s
+[targets] iter 149/240 decisions 10418 found 0.48 kl 0.0430 ent 2.646 25187s
+[targets] iter 150/240 decisions 11300 found 0.49 kl 0.0509 ent 2.652 25309s
+[targets] iter 151/240 decisions 11833 found 0.50 kl 0.0462 ent 2.620 25463s
+[targets] iter 152/240 decisions 11301 found 0.54 kl 0.0384 ent 2.715 25640s
+[targets] iter 153/240 decisions 9981 found 0.45 kl 0.0450 ent 2.683 25781s
+[targets] iter 154/240 decisions 11649 found 0.42 kl 0.0314 ent 2.634 25947s
+[targets] iter 155/240 decisions 10901 found 0.40 kl 0.0307 ent 2.646 26107s
+[targets] iter 156/240 decisions 11124 found 0.48 kl 0.0313 ent 2.674 26275s
+[targets] iter 157/240 decisions 10460 found 0.49 kl 0.0486 ent 2.636 26416s
+[targets] iter 158/240 decisions 11783 found 0.43 kl 0.0321 ent 2.860 26595s
+[targets] iter 159/240 decisions 10732 found 0.43 kl 0.0322 ent 2.633 26765s
+[targets] iter 160/240 decisions 10553 found 0.46 kl 0.0362 ent 2.594 26931s
+[targets] validation: {'wilderness': 0.22, 'urban': 0.5383, 'score': 0.3791, 'vs_rule': -0.0078, 'vs_rule_se': 0.0126} (best 0.422)
+[targets] iter 161/240 decisions 10602 found 0.45 kl 0.0364 ent 2.599 27194s
+[targets] iter 162/240 decisions 10496 found 0.47 kl 0.0323 ent 2.639 27387s
+[targets] iter 163/240 decisions 9863 found 0.47 kl 0.0416 ent 2.571 27522s
+[targets] iter 164/240 decisions 11305 found 0.49 kl 0.0408 ent 2.643 27697s
+[targets] iter 165/240 decisions 12099 found 0.44 kl 0.0368 ent 2.697 27860s
+[targets] iter 166/240 decisions 11460 found 0.52 kl 0.0478 ent 2.698 28031s
+[targets] iter 167/240 decisions 11281 found 0.53 kl 0.0463 ent 2.580 28159s
+[targets] iter 168/240 decisions 12524 found 0.41 kl 0.0545 ent 2.635 28317s
+[targets] iter 169/240 decisions 11368 found 0.50 kl 0.0639 ent 2.651 28477s
+[targets] iter 170/240 decisions 11848 found 0.46 kl 0.0544 ent 2.575 28636s
+[targets] iter 171/240 decisions 11995 found 0.50 kl 0.0482 ent 2.604 28794s
+[targets] iter 172/240 decisions 11303 found 0.46 kl 0.0330 ent 2.629 28973s
+[targets] iter 173/240 decisions 10897 found 0.50 kl 0.0307 ent 2.563 29142s
+[targets] iter 174/240 decisions 11181 found 0.47 kl 0.0415 ent 2.631 29316s
+[targets] iter 175/240 decisions 11437 found 0.47 kl 0.0344 ent 2.648 29475s
+[targets] iter 176/240 decisions 10355 found 0.46 kl 0.0359 ent 2.632 29649s
+[targets] iter 177/240 decisions 11839 found 0.44 kl 0.0335 ent 2.536 29848s
+[targets] iter 178/240 decisions 10173 found 0.49 kl 0.0403 ent 2.631 29996s
+[targets] iter 179/240 decisions 10951 found 0.48 kl 0.0473 ent 2.694 30174s
+[targets] iter 180/240 decisions 10613 found 0.46 kl 0.0584 ent 2.588 30304s
+[targets] validation: {'wilderness': 0.2483, 'urban': 0.5436, 'score': 0.396, 'vs_rule': 0.009, 'vs_rule_se': 0.0104} (best 0.422)
+[targets] iter 181/240 decisions 12631 found 0.40 kl 0.0448 ent 2.611 30583s
+[targets] iter 182/240 decisions 11649 found 0.47 kl 0.0441 ent 2.706 30721s
+[targets] iter 183/240 decisions 12061 found 0.47 kl 0.0305 ent 2.712 30890s
+[targets] iter 184/240 decisions 10595 found 0.46 kl 0.0271 ent 2.513 31050s
+[targets] iter 185/240 decisions 12139 found 0.44 kl 0.0314 ent 2.696 31231s
+[targets] iter 186/240 decisions 12159 found 0.39 kl 0.0351 ent 2.810 31436s
+[targets] iter 187/240 decisions 12020 found 0.45 kl 0.0445 ent 2.685 31583s
+[targets] iter 188/240 decisions 11829 found 0.43 kl 0.0448 ent 2.653 31770s
+[targets] iter 189/240 decisions 10783 found 0.52 kl 0.0502 ent 2.745 31921s
+[targets] iter 190/240 decisions 10587 found 0.49 kl 0.0498 ent 2.648 32069s
+[targets] iter 191/240 decisions 11386 found 0.48 kl 0.0430 ent 2.677 32244s
+[targets] iter 192/240 decisions 10341 found 0.50 kl 0.0462 ent 2.655 32396s
+[targets] iter 193/240 decisions 11791 found 0.41 kl 0.0412 ent 2.600 32589s
+[targets] iter 194/240 decisions 9985 found 0.46 kl 0.0577 ent 2.749 32762s
+[targets] iter 195/240 decisions 10210 found 0.49 kl 0.0600 ent 2.729 32921s
+[targets] iter 196/240 decisions 10773 found 0.46 kl 0.0447 ent 2.676 33083s
+[targets] iter 197/240 decisions 11691 found 0.47 kl 0.0459 ent 2.779 33250s
+[targets] iter 198/240 decisions 10872 found 0.49 kl 0.0630 ent 2.572 33378s
+[targets] iter 199/240 decisions 10600 found 0.46 kl 0.0535 ent 2.604 33514s
+[targets] iter 200/240 decisions 11441 found 0.46 kl 0.0433 ent 2.645 33697s
+[targets] validation: {'wilderness': 0.2408, 'urban': 0.5298, 'score': 0.3853, 'vs_rule': -0.0016, 'vs_rule_se': 0.0124} (best 0.422)
+[targets] iter 201/240 decisions 9040 found 0.54 kl 0.0469 ent 2.734 33896s
+[targets] iter 202/240 decisions 11194 found 0.42 kl 0.0410 ent 2.542 34024s
+[targets] iter 203/240 decisions 11237 found 0.47 kl 0.0492 ent 2.727 34195s
+[targets] iter 204/240 decisions 12350 found 0.51 kl 0.0514 ent 2.717 34353s
+[targets] iter 205/240 decisions 11749 found 0.45 kl 0.0289 ent 2.789 34522s
+[targets] iter 206/240 decisions 10567 found 0.44 kl 0.0308 ent 2.797 34681s
+[targets] iter 207/240 decisions 10326 found 0.49 kl 0.0345 ent 2.651 34816s
+[targets] iter 208/240 decisions 11478 found 0.43 kl 0.0349 ent 2.634 34993s
+[targets] iter 209/240 decisions 12184 found 0.50 kl 0.0429 ent 2.841 35151s
+[targets] iter 210/240 decisions 10082 found 0.49 kl 0.0415 ent 2.676 35276s
+[targets] iter 211/240 decisions 10561 found 0.44 kl 0.0446 ent 2.616 35418s
+[targets] iter 212/240 decisions 11352 found 0.46 kl 0.0222 ent 2.716 35596s
+[targets] iter 213/240 decisions 10672 found 0.44 kl 0.0302 ent 2.728 35766s
+[targets] iter 214/240 decisions 10978 found 0.46 kl 0.0309 ent 2.712 35922s
+[targets] iter 215/240 decisions 12235 found 0.47 kl 0.0282 ent 2.754 36122s
+[targets] iter 216/240 decisions 10939 found 0.45 kl 0.0292 ent 2.734 36303s
+[targets] iter 217/240 decisions 11739 found 0.43 kl 0.0368 ent 2.603 36461s
+[targets] iter 218/240 decisions 11774 found 0.48 kl 0.0365 ent 2.762 36640s
+[targets] iter 219/240 decisions 10738 found 0.49 kl 0.0282 ent 2.674 36810s
+[targets] iter 220/240 decisions 11519 found 0.47 kl 0.0287 ent 2.673 36964s
+[targets] validation: {'wilderness': 0.2525, 'urban': 0.5217, 'score': 0.3871, 'vs_rule': 0.0002, 'vs_rule_se': 0.0134} (best 0.422)
+[targets] iter 221/240 decisions 9713 found 0.40 kl 0.0352 ent 2.680 37199s
+[targets] iter 222/240 decisions 10565 found 0.47 kl 0.0316 ent 2.724 37343s
+[targets] iter 223/240 decisions 11287 found 0.43 kl 0.0401 ent 2.702 37497s
+[targets] iter 224/240 decisions 10871 found 0.41 kl 0.0352 ent 2.611 37652s
+[targets] iter 225/240 decisions 10537 found 0.46 kl 0.0434 ent 2.624 37804s
+[targets] iter 226/240 decisions 10809 found 0.42 kl 0.0355 ent 2.666 37969s
+[targets] iter 227/240 decisions 11089 found 0.46 kl 0.0256 ent 2.655 38136s
+[targets] iter 228/240 decisions 9684 found 0.52 kl 0.0289 ent 2.695 38289s
+[targets] iter 229/240 decisions 10382 found 0.51 kl 0.0401 ent 2.636 38446s
+[targets] iter 230/240 decisions 10287 found 0.44 kl 0.0302 ent 2.622 38583s
+[targets] iter 231/240 decisions 10452 found 0.53 kl 0.0378 ent 2.604 38729s
+[targets] iter 232/240 decisions 11132 found 0.42 kl 0.0413 ent 2.613 38898s
+[targets] iter 233/240 decisions 9991 found 0.44 kl 0.0493 ent 2.819 39059s
+[targets] iter 234/240 decisions 10449 found 0.45 kl 0.0483 ent 2.649 39221s
+[targets] iter 235/240 decisions 10237 found 0.47 kl 0.0531 ent 2.742 39373s
+[targets] iter 236/240 decisions 10796 found 0.43 kl 0.0492 ent 2.725 39533s
+[targets] iter 237/240 decisions 10466 found 0.51 kl 0.0458 ent 2.776 39699s
+[targets] iter 238/240 decisions 10034 found 0.48 kl 0.0510 ent 2.589 39857s
+[targets] iter 239/240 decisions 11228 found 0.40 kl 0.0461 ent 2.648 40027s
+[targets] iter 240/240 decisions 11881 found 0.48 kl 0.0449 ent 2.748 40215s
+[targets] validation: {'wilderness': 0.2667, 'urban': 0.5384, 'score': 0.4025, 'vs_rule': 0.0156, 'vs_rule_se': 0.0129} (best 0.422)
+| Condition | Method | Found | vs rule (paired) | Time-weighted find | s / mission |
+|---|---|---|---|---|---|
+| wild_hard_reality | rule | 0.212 |  | 0.849 | 7 |
+| wild_hard_reality | targets:runs/realism/hardtrain_kl01/start.pt | 0.211 | -0.001 ± 0.018 | 0.859 | 16 |
+| wild_hard_reality | targets:runs/realism/hardtrain_kl01/best.pt | 0.211 | -0.001 ± 0.018 | 0.859 | 16 |
+| wild_hard_reality | targets:runs/realism/hardtrain_kl01/model.pt | 0.213 | +0.001 ± 0.017 | 0.845 | 15 |
+| urban_hard_reality | rule | 0.459 |  | 0.676 | 8 |
+| urban_hard_reality | targets:runs/realism/hardtrain_kl01/start.pt | 0.469 | +0.010 ± 0.010 | 0.657 | 10 |
+| urban_hard_reality | targets:runs/realism/hardtrain_kl01/best.pt | 0.469 | +0.010 ± 0.010 | 0.657 | 10 |
+| urban_hard_reality | targets:runs/realism/hardtrain_kl01/model.pt | 0.443 | -0.016 ± 0.009 | 0.682 | 10 |
+| real_catoctin_hard_reality | rule | 0.094 |  | 0.934 | 4 |
+| real_catoctin_hard_reality | targets:runs/realism/hardtrain_kl01/start.pt | 0.082 | -0.013 ± 0.013 | 0.941 | 10 |
+| real_catoctin_hard_reality | targets:runs/realism/hardtrain_kl01/best.pt | 0.082 | -0.013 ± 0.013 | 0.941 | 10 |
+| real_catoctin_hard_reality | targets:runs/realism/hardtrain_kl01/model.pt | 0.077 | -0.018 ± 0.012 | 0.943 | 8 |
+| flood_mix_heldout | rule | 0.478 |  | 0.683 | 6 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/start.pt | 0.491 | +0.013 ± 0.012 | 0.667 | 8 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/best.pt | 0.491 | +0.013 ± 0.012 | 0.667 | 8 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/model.pt | 0.480 | +0.002 ± 0.012 | 0.677 | 8 |
+(4800 missions, 369 s)
+| Condition | Method | Found | vs rule (paired) | Time-weighted find | s / mission |
+|---|---|---|---|---|---|
+| wild_mix | rule | 0.306 |  | 0.765 | 7 |
+| wild_mix | targets:runs/realism/hardtrain_kl01/start.pt | 0.333 | +0.027 ± 0.022 | 0.744 | 14 |
+| wild_mix | targets:runs/realism/hardtrain_kl01/best.pt | 0.333 | +0.027 ± 0.022 | 0.744 | 14 |
+| wild_mix | targets:runs/realism/hardtrain_kl01/model.pt | 0.310 | +0.004 ± 0.020 | 0.757 | 14 |
+| urban_mix | rule | 0.719 |  | 0.485 | 8 |
+| urban_mix | targets:runs/realism/hardtrain_kl01/start.pt | 0.730 | +0.010 ± 0.010 | 0.462 | 9 |
+| urban_mix | targets:runs/realism/hardtrain_kl01/best.pt | 0.730 | +0.010 ± 0.010 | 0.462 | 9 |
+| urban_mix | targets:runs/realism/hardtrain_kl01/model.pt | 0.701 | -0.018 ± 0.011 | 0.502 | 9 |
+| flood_mix_heldout | rule | 0.478 |  | 0.683 | 6 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/start.pt | 0.491 | +0.013 ± 0.012 | 0.667 | 8 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/best.pt | 0.491 | +0.013 ± 0.012 | 0.667 | 8 |
+| flood_mix_heldout | targets:runs/realism/hardtrain_kl01/model.pt | 0.480 | +0.002 ± 0.012 | 0.677 | 8 |
+| wild_real_catoctin | rule | 0.091 |  | 0.937 | 4 |
+| wild_real_catoctin | targets:runs/realism/hardtrain_kl01/start.pt | 0.107 | +0.016 ± 0.011 | 0.930 | 10 |
+| wild_real_catoctin | targets:runs/realism/hardtrain_kl01/best.pt | 0.107 | +0.016 ± 0.011 | 0.930 | 10 |
+| wild_real_catoctin | targets:runs/realism/hardtrain_kl01/model.pt | 0.108 | +0.017 ± 0.013 | 0.922 | 8 |
+| wild_real_hamlet | rule | 0.247 |  | 0.795 | 15 |
+| wild_real_hamlet | targets:runs/realism/hardtrain_kl01/start.pt | 0.277 | +0.030 ± 0.019 | 0.775 | 28 |
+| wild_real_hamlet | targets:runs/realism/hardtrain_kl01/best.pt | 0.277 | +0.030 ± 0.019 | 0.775 | 28 |
+| wild_real_hamlet | targets:runs/realism/hardtrain_kl01/model.pt | 0.272 | +0.025 ± 0.016 | 0.779 | 25 |
+(6000 missions, 603 s)

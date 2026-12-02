@@ -1,1 +1,1 @@
-3165060f5c4a06aabb3c337d2cf36c7f2f32c178 Mon Nov 30 22:39:42 2026 +0000 Status and push work from any checkout (the one the script is in, plus the usual two)
+8167824bda4f0e85c6fba9c53b0aa853dfecc12c Wed Dec 2 21:31:07 2026 +0000 Status script shows every hardtrain run; run.sh honours H_OUT
