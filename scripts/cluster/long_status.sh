@@ -1,6 +1,6 @@
 #!/bin/bash
 # Progress of the target-policy training runs (realism_long.sbatch: runs/realism/long_*;
-# realism_hardtrain.sbatch: runs/realism/hardtrain) and the evaluation-only job (realism_hard.sbatch:
+# realism_hardtrain.sbatch: runs/realism/hardtrain*, e.g. hardtrain_kl01) and the evaluation-only job (realism_hard.sbatch:
 # runs/realism/hard): queue state, iteration and time left, every validation against the rule, comparisons.
 #   bash scripts/cluster/long_status.sh            # everything
 #   bash scripts/cluster/long_status.sh 400        # if you set L_ITERS to something other than 400
@@ -8,11 +8,11 @@ cd "$(cd "$(dirname "$0")/../.." && pwd)" || exit 1   # the checkout this script
 echo "=== checkout: $PWD"
 echo "=== queue"
 squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
-for D in runs/realism/long_*/ runs/realism/hardtrain/; do
+for D in runs/realism/long_*/ runs/realism/hardtrain*/; do
   D=${D%/}; [ -d "$D" ] || continue
   echo; echo "=== $D"
   case $D in
-    */hardtrain) TOTAL=${H_ITERS:-240}; JOB=swarm-hardtrain ;;
+    */hardtrain*) TOTAL=${H_ITERS:-240}; JOB=swarm-hardtrain ;;
     *) TOTAL=${1:-${L_ITERS:-400}}; JOB=swarm-long ;;
   esac
   TL=$D/train_log.csv; VL=$D/val_log.csv

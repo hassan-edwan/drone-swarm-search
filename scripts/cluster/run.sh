@@ -35,7 +35,7 @@ submit() {  # name, script, finished-marker
 for j in $JOBS; do
   case $j in
     flight)    submit swarm-flight flight_train.sbatch "$REAL_RUN/flight/compare.json" ;;
-    hardtrain) submit swarm-hardtrain realism_hardtrain.sbatch "$REAL_RUN/hardtrain/compare.json" ;;
+    hardtrain) submit swarm-hardtrain realism_hardtrain.sbatch "${H_OUT:-$REAL_RUN/hardtrain}/compare.json" ;;
     hard)      submit swarm-hard realism_hard.sbatch "$REAL_RUN/hard/hard.json" ;;
     *) echo "unknown job $j (flight, hardtrain, hard)" ;;
   esac
