@@ -1,1 +1,1 @@
-8167824bda4f0e85c6fba9c53b0aa853dfecc12c Wed Dec 2 21:31:07 2026 +0000 Status script shows every hardtrain run; run.sh honours H_OUT
+1e0e9f0f347c994da861c13b8ba848e8413f9715 Wed Dec 2 21:59:42 2026 +0000 SITL test: 50 ms command latency; route planner hovers while re-planning, charged its 1 s stop
