@@ -7,7 +7,7 @@
 cd "$(cd "$(dirname "$0")/../.." && pwd)" || exit 1   # the checkout this script is in
 echo "=== checkout: $PWD"
 echo "=== queue"
-squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
+squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight,swarm-sitlflight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
 for D in runs/realism/long_*/ runs/realism/hardtrain*/; do
   D=${D%/}; [ -d "$D" ] || continue
   echo; echo "=== $D"
@@ -74,6 +74,19 @@ if [ -d "$D" ]; then
   LOG=$(ls -t logs/swarm-flight-*.out 2>/dev/null | head -1)
   [ -n "$LOG" ] && grep -E "^  (planner|tight|it [0-9]+|learned) +all" "$LOG" | tail -8
   if [ -n "$LOG" ]; then
+    E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
+    [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
+  fi
+fi
+
+D=runs/realism/sitl_flight
+if [ -d "$D" ]; then
+  echo; echo "=== $D (learned flight controller with ArduPilot in the loop)"
+  [ -f "$D/flights.jsonl" ] && echo "flights done: $(wc -l < "$D/flights.jsonl") of 1200 (3 methods x 200 flights x 2 winds)"
+  for f in summary_model.md summary.md; do [ -f "$D/$f" ] && { echo "$f:"; grep '| all |' "$D/$f"; tail -n +3 "$D/$f" | grep -v '^|'; }; done
+  LOG=$(ls -t logs/swarm-sitlflight-*.out 2>/dev/null | head -1)
+  if [ -n "$LOG" ]; then
+    tail -2 "$LOG" | grep flights
     E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
     [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
   fi

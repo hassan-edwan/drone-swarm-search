@@ -356,8 +356,9 @@ class UnderTask:
         return out
 
     # ----------------------------------------------------------------- step
-    def step(self, a):
-        """a: (forward, left, up, turn) in [-1, 1]. Returns (obs, reward, done)."""
+    def command(self, a):
+        """The velocity the autopilot is asked for: a (forward, left, up, turn) in [-1, 1] -> (clipped a,
+        world velocity east, north, up after the safety layer and the height band, yaw rate in rad/s)."""
         a = np.clip(np.asarray(a, float), -1, 1)
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         vb = np.array([a[0], a[1]]) * V_MAX
@@ -372,6 +373,13 @@ class UnderTask:
         elif self.p[2] >= H_MAX:
             vz = min(vz, 0.0)
         cmd = np.array([c * vb[0] - s * vb[1], s * vb[0] + c * vb[1], vz])
+        return a, cmd, float(a[3] * YAW_MAX)
+
+    def step(self, a):
+        """a: (forward, left, up, turn) in [-1, 1]. Returns (obs, reward, done). The autopilot is modelled
+        here (velocity tracking with TAU and A_MAX, gusts); scripts/real_site/sitl_learned.py flies the
+        same commands with ArduPilot instead and calls after_move()."""
+        a, cmd, yaw_rate = self.command(a)
         dv = (cmd - self.v) * min(1.0, DT / TAU)
         n_ = np.linalg.norm(dv)
         if n_ > A_MAX * DT:
@@ -383,14 +391,18 @@ class UnderTask:
         g_old = self.T.ground(self.p[0], self.p[1])
         self.p = self.p + mv
         self.p[2] += g_old - self.T.ground(self.p[0], self.p[1])  # height is kept above the ground below
-        step = float(np.hypot(mv[0], mv[1]))
+        self.yaw = (self.yaw + yaw_rate * DT + math.pi) % (2 * math.pi) - math.pi
+        return self.after_move(a, float(np.hypot(mv[0], mv[1])))
+
+    def after_move(self, a, step, dt=DT):
+        """After the drone has moved (self.p, self.v, self.yaw set) by `step` metres over the ground in dt:
+        navigation drift, outcome, reward and sensing. Returns (obs, reward, done)."""
         self.odom = self.odom + self.rng.normal(0, VIO_DRIFT * step + 0.002, 2)  # about 1% of the distance
         if self.nav_mode == "gps":  # 6 satellites and multipath under the crowns: wanders up to 6 m (fly_exec)
-            self.nav = np.clip(self.nav + self.rng.normal(0, 1.0 * math.sqrt(DT / 2.0), 2), -6, 6)
+            self.nav = np.clip(self.nav + self.rng.normal(0, 1.0 * math.sqrt(dt / 2.0), 2), -6, 6)
         else:  # camera-based navigation: the estimate is the odometry
             self.nav = self.odom.copy()
-        self.yaw = (self.yaw + a[3] * YAW_MAX * DT + math.pi) % (2 * math.pi) - math.pi
-        self.t += DT
+        self.t += dt
         self.res.path_m += step
         self.res.time_s = self.t
         # outcome

@@ -49,6 +49,10 @@ for D in "${DIRS[@]}"; do
              \( -name '*.csv' -o -name '*.json' -o -name '*.jsonl' -o -name '*.md' -o -name '*.txt' \
                 -o -name '*.out' -o -name '*.err' -o -name '*.log' -o -name '*.png' -o -name '*.svg' \) \
              -print0 2>/dev/null | sed -z "s|^|$D/|")
+  # the learned flight controller's weights (about 0.5 MB), for videos and checks off the cluster
+  for f in runs/realism/flight/best.pt; do
+    [ -f "$D/$f" ] && { mkdir -p "$WT/hpc/$name/$(dirname "$f")"; cp -p "$D/$f" "$WT/hpc/$name/$f"; n=$((n + 1)); }
+  done
   # where each checkout's code was, so results can be matched to it
   git -C "$D" log -1 --format="%H %cd %s" > "$WT/hpc/$name/CODE_VERSION.txt" 2>/dev/null || true
 done
