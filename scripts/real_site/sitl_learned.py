@@ -15,7 +15,7 @@ and 12, half with camera navigation and half with GPS):
   from SITL, senses the real world from there (depth rays, its memory), and decides;
 - the command goes through the same safety layer and height band, then to ArduPilot as a GUIDED-mode
   velocity and yaw-rate target over MAVLink (SET_POSITION_TARGET_LOCAL_NED), as a companion computer
-  would send it;
+  would send it, --delay (50 ms) after the state it was computed from (training had no delay);
 - collisions, arrival and time-outs are judged on the true track against the real world.
 
 SITL's ground is flat; its height above home is taken as the height above the terrain below (the
@@ -239,6 +239,22 @@ def fly_one(job):
         if err:
             row.update(error=err)
             return row
+        if planner is not None:
+            # "stop and re-plan": hover while re-planning. The copter hovers for as long as the computation
+            # takes here (CPU and --speedup dependent); the flight clock is charged the planner's own 1 s
+            # stop instead, as in training, so its times do not depend on this machine.
+            def wrap(f):
+                def g():
+                    cop.send(0.0, 0.0, 0.0, 0.0)
+                    t_a = cop.state()[0]
+                    ok = f()
+                    cop.wait_until(t_a + 1.0)
+                    hold[0] += max(0.0, cop.state()[0] - t_a - 1.0)
+                    return ok
+                return g
+            for nm in ("_replan", "_tight_replan"):
+                setattr(planner, nm, wrap(getattr(planner, nm)))
+        hold = [0.0]  # sim time spent re-planning beyond the 1 s stop (not charged)
         t0, x0, y0, h0, *_ = cop.state()
         # the SITL home is placed so the copter starts at the flight's start point
         off = np.array(ep.start, float) - np.array([x0, y0])
@@ -253,10 +269,12 @@ def fly_one(job):
             t_next += lf.DT
             cop.wait_until(t_next)
             t, x, y, h, ve, vn, vu, yaw = cop.state()
+            t_next = max(t_next, t)  # after a late tick, the next one is a full period later
             task.p = np.array([x + off[0], y + off[1], h])
             task.v = np.array([ve, vn, vu])
             task.yaw = (yaw + math.pi) % (2 * math.pi) - math.pi
-            dt = max(t - t_prev, 1e-3)
+            dt = max(t - t_prev - hold[0], 1e-3)
+            hold[0] = 0.0
             dts.append(dt)
             verr.append(float(np.linalg.norm(task.v - last_cmd)))
             step = float(np.hypot(*(task.p[:2] - prev[:2])))
@@ -268,7 +286,11 @@ def fly_one(job):
             if done:
                 break
             if planner is not None:
+                n_re = planner.replans
                 act = planner.act()
+                if planner.replans > n_re:  # the 1 s act() adds is now flown (hovering): do not count it twice
+                    dt_stop = 1.0 * (planner.replans - n_re)
+                    task.t -= dt_stop
                 if act is None:
                     task.res.outcome = "aborted"
                     cop.send(0.0, 0.0, 0.0, 0.0)
@@ -277,6 +299,8 @@ def fly_one(job):
                 act = policy(o)
             act, cmd, yr = task.command(act)
             task.last = act
+            if a.delay > 0:  # sensing, inference and the link to the autopilot take time
+                cop.wait_until(t + a.delay)
             cop.send(float(cmd[0]), float(cmd[1]), float(cmd[2]), yr)
             last_cmd = cmd
             t_sent = cop.state()[0]
@@ -345,6 +369,8 @@ def main():
                     help="mean wind under the crowns, m/s (about a tenth of the wind above them)")
     ap.add_argument("--wind-dir", type=float, default=270.0)
     ap.add_argument("--turb", type=float, default=1.0, help="SIM_WIND_TURB")
+    ap.add_argument("--delay", type=float, default=0.05,
+                    help="seconds from the state the controller reads to its command reaching ArduPilot")
     ap.add_argument("--backend", default="sitl", choices=["sitl", "mock", "model"])
     ap.add_argument("--ardupilot", default="~/ardupilot")
     ap.add_argument("--speedup", type=float, default=4.0)
