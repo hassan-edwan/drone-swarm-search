@@ -683,6 +683,42 @@ Two fixes on the way, both matching how real drones fly:
   coordinates, remembered obstacles drifted by metres relative to the
   drone, and a quarter of the GPS flights collided.
 
+### With ArduPilot in the loop (`scripts/real_site/sitl_learned.py`)
+
+The same 200 held-out flights, flown with ArduPilot SITL (official ArduCopter
+build) instead of the training model of the autopilot. Every 0.1 s of sim time
+the controller reads the copter's true position, velocity and heading from SITL
+(SIMSTATE, LOCAL_POSITION_NED), senses the real world from there and sends a
+velocity and yaw-rate target in GUIDED mode (SET_POSITION_TARGET_LOCAL_NED),
+50 ms after the state it read. SITL's flat ground is the terrain the drone
+follows; navigation errors use this simulator's models; collisions and arrival
+are judged on the flown track. Wind with turbulence 1.0; 4x speed-up, 3 copters
+at once. The route planner hovers while it re-plans and is charged that time.
+
+| Method | Flown with | Within 5 m | Within 15 m | Collided | Gave up | Timed out | Time |
+|---|---|---|---|---|---|---|---|
+| planner | ArduPilot, 50 ms, wind 0.5 | 20% | 52% | 1% | 77% | 2% | 35 s |
+| tight | ArduPilot, 50 ms, wind 0.5 | 19.5% | 45% | 1% | 50% | 29.5% | 27 s |
+| learned | training model | 94.5% | 94.5% | 1% | 0% | 4.5% | 21 s |
+| learned | ArduPilot, 50 ms, wind 0.5 | 87.5% | 88% | 9.5% | 0% | 3% | 22 s |
+| learned | ArduPilot, 50 ms, wind 2 | 85.5% | 85.5% | 9% | 0% | 5.5% | 22 s |
+| learned | ArduPilot, no delay, wind 0.5 | 88.5% | 90% | 5.5% | 0% | 6% | 22 s |
+
+Collided by navigation (learned): vio 1 / 6 / 6 / 3%, gps 1 / 13 / 12 / 8%
+(training model / ArduPilot 0.5 / 2 / no delay).
+
+- Reach carries over: 87.5% against 94.5%, still four times the planner's.
+- Collisions do not: 9.5% against 1%, mostly foliage, mostly GPS flights.
+- Removing the 50 ms delay brings collisions to 5.5%, so the delay accounts
+  for about half the gap (±3 points with 200 flights).
+- The rest is ArduPilot's response: velocity error 0.7 m/s on average, and the
+  learned controller, which flies low, goes below its 1.2 m floor 16% of the
+  time (down to 0.76 m). The training model never does.
+- Measured latency, state read to command sent: median 60 ms, 95th percentile
+  80 ms. Control period 0.102 s on average.
+- Next: train with random 0–100 ms command delays and an autopilot model fitted
+  to ArduPilot's response, then repeat this test.
+
 ## Limits
 
 - The lidar is from 2021 and leaf-off; summer cover is estimated from crown
@@ -699,7 +735,7 @@ Two fixes on the way, both matching how real drones fly:
   included; flown at real speeds the same moves take 13–39% longer
   (section 6).
 - ArduPilot SITL has no obstacles; flown tracks are checked against them
-  afterwards. There is no onboard detect-and-avoid, and wind under the
+  afterwards. Its ground is flat, so terrain following is not tested there. There is no onboard detect-and-avoid, and wind under the
   crowns is not reduced.
 - The person's detection under trees is calibrated to published bounds, not
   to measured trials of this camera at these heights.
