@@ -379,6 +379,7 @@ def main():
     ap.add_argument("--speedup", type=float, default=4.0)
     ap.add_argument("--slots", type=int, default=4)
     ap.add_argument("--workdir", default="")
+    ap.add_argument("--only", type=int, nargs="*", default=None, help="fly only these flight numbers")
     ap.add_argument("--out", default="runs/realism/sitl_flight")
     a = ap.parse_args()
     out = Path(a.out)
@@ -401,7 +402,8 @@ def main():
                 rows.append(r)
                 done.add((r["method"], r["wind"], r["k"]))
     jobs = [(a, m, w, k, f, state if m == "learned" else None)
-            for w in a.winds for k, f in enumerate(vf) for m in a.methods if (m, w, k) not in done]
+            for w in a.winds for k, f in enumerate(vf) for m in a.methods
+            if (m, w, k) not in done and (a.only is None or k in a.only)]
     if a.backend == "model":
         jobs = [j for j in jobs if j[2] == a.winds[0]]
     print(f"{len(jobs)} flights to fly ({len(done)} done), {a.slots} at once, backend {a.backend}", flush=True)
