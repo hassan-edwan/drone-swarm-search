@@ -716,8 +716,53 @@ Collided by navigation (learned): vio 1 / 6 / 6 / 3%, gps 1 / 13 / 12 / 8%
   time (down to 0.76 m). The training model never does.
 - Measured latency, state read to command sent: median 60 ms, 95th percentile
   80 ms. Control period 0.102 s on average.
-- Next: train with random 0–100 ms command delays and an autopilot model fitted
-  to ArduPilot's response, then repeat this test.
+
+### ArduPilot's response, fitted (`scripts/real_site/fit_autopilot.py`)
+
+30 SITL flights of the first controller logged every control step (command,
+send time, flown velocity, heading; `sitl_learned.py --log-steps`). Each
+flight's commands are replayed through a model of the autopilot from its first
+state; the fit minimises the velocity and yaw-rate error at every tick
+(24 flights fitted, 6 held out). Result in `swarmsearch/autopilot_fit.json`,
+used as `learned_flight.AP_FIT`:
+
+| | Delay after the command arrives | Horizontal | Vertical | Yaw rate |
+|---|---|---|---|---|
+| First training model | 0 | tau 0.25 s, 3 m/s² | tau 0.25 s | instant |
+| Fit to ArduPilot | 0.22 s | tau 0.18 s, 3.8 m/s² | tau 0.20 s, 2.4 m/s² | tau 0.05 s |
+
+| Velocity error on the held-out flights | Horizontal (RMS) | Vertical (RMS) | Yaw rate (RMS) |
+|---|---|---|---|
+| First training model | 0.45 m/s | 0.25 m/s | 10°/s |
+| Fit | 0.22 m/s | 0.07 m/s | 5°/s |
+
+With the 60 ms send time, a command takes effect about 0.28 s after the state
+it was computed from. The first controller trained with none.
+
+The fit is a fair stand-in for SITL. The first controller on the 200 held-out
+flights:
+
+| Autopilot | Within 5 m | Collided |
+|---|---|---|
+| First training model | 94.5% | 1% |
+| Fit, 60 ms send | 84% | 12% |
+| Fit, no send delay | 87.5% | 9% |
+| ArduPilot SITL, 50 ms (measured 60 ms) | 87.5% | 9.5% |
+| ArduPilot SITL, no delay | 88.5% | 5.5% |
+
+### Retraining against it (`scripts/cluster/flight_ap.sbatch`)
+
+- Each training flight draws an autopilot around the fit: every constant times
+  U(0.6, 1.4), send delay U(0, 100 ms); 10% of flights use the first model.
+- The controller also sees its three earlier commands (`--hist 3`), the ones
+  still on their way to the autopilot.
+- Collisions cost 40 instead of 20. best.pt is chosen by
+  within 5 m − 5 × collided on the 200 held-out flights, flown on the fit with
+  a 60 ms send delay.
+- Two runs: fine-tuning the first controller (300 iterations; new inputs start
+  at zero weight, action spread reset to at least 0.25) and from scratch
+  (500 iterations).
+- Then the SITL test again, on the same 200 flights.
 
 ## Limits
 

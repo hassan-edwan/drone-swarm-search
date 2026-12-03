@@ -209,7 +209,8 @@ def fly_one(job):
     import torch
     torch.set_num_threads(1)
     a, method, wind, k, (ep, truth, nav, seed), state = job
-    task = lf.UnderTask(_W, truth, ep, seed=seed, nav=nav)
+    task = lf.UnderTask(_W, truth, ep, seed=seed, nav=nav,
+                        autopilot=dict(lf.AP_FIT, send=a.delay) if a.backend == "model" and a.model_ap == "fit" else None)
     row = dict(method=method, wind=wind, k=k, nav=nav, truth=truth)
     if method == "learned":
         from train_flight import make_net
@@ -262,7 +263,7 @@ def fly_one(job):
         o = task.obs()
         t_next = t0
         prev = task.p.copy()
-        lat, verr, dts, track = [], [], [], []
+        lat, verr, dts, track, steps = [], [], [], [], []
         last_cmd = np.zeros(3)
         t_prev = t0
         while True:
@@ -305,6 +306,10 @@ def fly_one(job):
             last_cmd = cmd
             t_sent = cop.state()[0]
             lat.append(t_sent - t)
+            if a.log_steps:  # state at the tick, then the command and when it was sent (for fit_autopilot.py)
+                steps.append([round(t - t0, 3), round(ve, 3), round(vn, 3), round(vu, 3), round(h, 3),
+                              round(float(task.yaw), 4), round(float(cmd[0]), 3), round(float(cmd[1]), 3),
+                              round(float(cmd[2]), 3), round(yr, 4), round(t_sent - t0, 3)])
         r = task.res
         d = float(np.hypot(*(task.p[:2] - np.array(ep.goal))))
         row.update(outcome=r.outcome, hit=r.hit, time_s=r.time_s, path_m=r.path_m, final_d=d,
@@ -316,6 +321,8 @@ def fly_one(job):
                    ctrl_dt_med=float(np.median(dts)),
                    vel_err=float(np.mean(verr)), replans=planner.replans if planner else 0,
                    wall_s=round(time.time() - w0, 1), track=track)
+        if a.log_steps:
+            row["steps"] = steps
         return row
     except Exception as e:  # noqa: BLE001
         row.update(error=repr(e))
@@ -379,6 +386,11 @@ def main():
     ap.add_argument("--speedup", type=float, default=4.0)
     ap.add_argument("--slots", type=int, default=4)
     ap.add_argument("--workdir", default="")
+    ap.add_argument("--model-ap", default="old", choices=["old", "fit"],
+                    help="backend model: the first training model of the autopilot, or the fit to ArduPilot "
+                         "(with --delay as the send delay)")
+    ap.add_argument("--log-steps", action="store_true",
+                    help="record every control step (state, command, send time) for fit_autopilot.py")
     ap.add_argument("--only", type=int, nargs="*", default=None, help="fly only these flight numbers")
     ap.add_argument("--out", default="runs/realism/sitl_flight")
     a = ap.parse_args()
@@ -391,8 +403,11 @@ def main():
     vf = tf.val_flights(a.flights, a.val_truths)
     state = None
     if "learned" in a.methods:
-        state = torch.load(a.policy, weights_only=False, map_location="cpu")["net"]
-    path = out / ("flights.jsonl" if a.backend == "sitl" else f"flights_{a.backend}.jsonl")
+        ck = torch.load(a.policy, weights_only=False, map_location="cpu")
+        state = ck["net"]
+        lf.set_hist(ck.get("hist", 0))  # before the workers fork
+    tag = a.backend + ("_fit" if a.backend == "model" and a.model_ap == "fit" else "")
+    path = out / ("flights.jsonl" if a.backend == "sitl" else f"flights_{tag}.jsonl")
     done = set()
     rows = []
     if path.exists():
@@ -422,7 +437,7 @@ def main():
                       f"wind {r['wind']:g} -> {r.get('outcome', r.get('error'))}", flush=True)
     txt = summarise(rows)
     print(txt)
-    (out / ("summary.md" if a.backend == "sitl" else f"summary_{a.backend}.md")).write_text(txt + "\n")
+    (out / ("summary.md" if a.backend == "sitl" else f"summary_{tag}.md")).write_text(txt + "\n")
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ H_MIN, H_MAX = 1.2, 6.0  # the autopilot holds the height above ground (rangefin
 SHIELD_R = R_D + 1.0  # safety layer: no velocity towards a seen voxel centre closer than this (m)
 KEEP_R, KEEP_V = R_D + 0.8, 0.3  # ... and back away at KEEP_V from anything seen closer than KEEP_R
 BLIND_V = 0.5  # ... and at most this speed in directions the forward camera does not see
-COLLIDE_PEN = 20.0
+COLLIDE_PEN = 20.0  # per task: UnderTask.collide_pen
 GUST_SD = 0.3  # m/s, gusts under the crowns in a 5 m/s wind (fly_exec: 0.06 x wind)
 VIO_DRIFT = 0.01  # navigation drift per metre flown
 RANGE = 8.0
@@ -67,8 +67,37 @@ CLOSE = 5.0  # a close look: within this of the spot (the field simulator's unde
 # this (the drone's radius, half a voxel, and 0.3 m)
 LOOSE = R_D + 0.5 + 0.3
 N_RAYS = len(AZ) * len(EL) + 1
-OBS_DIM = 3 + 3 + 3 + 1 + 4 + N_RAYS + (2 * EGO + 1) ** 2
+OBS_BASE = 3 + 3 + 3 + 1 + 4 + N_RAYS + (2 * EGO + 1) ** 2
 ACT_DIM = 4
+HIST = 0  # earlier commands in the observation (set_hist); 0 is the first controller's observation
+OBS_DIM = OBS_BASE
+
+
+def set_hist(n):
+    """Observe the n commands before the last one too (commands still on their way to the autopilot)."""
+    global HIST, OBS_DIM
+    HIST, OBS_DIM = int(n), OBS_BASE + ACT_DIM * int(n)
+
+
+# ------------------------------------------------------------------------------------- autopilot model
+# ArduPilot's response to velocity and yaw-rate targets in GUIDED mode, fitted to SITL flights of the first
+# controller (scripts/real_site/fit_autopilot.py; swarmsearch/autopilot_fit.json): a command takes effect
+# `delay` s after it reaches the autopilot; the target velocity moves toward it (time constant tau1, at most
+# a_max), the copter's velocity follows the target (tau2); vertical likewise; yaw rate with tau_yaw. `send`
+# is the time from the state the controller read to the command reaching the autopilot (sensing, inference,
+# the link). None: the first training model (TAU, A_MAX, no delay).
+AP_FIT = dict(delay=0.22, tau1=0.011, tau2=0.184, a_max=3.803, tau1_z=0.01, tau2_z=0.203, a_max_z=2.356,
+              tau_yaw=0.053, send=0.06)
+
+
+def sample_autopilot(rng, spread=0.4, send_max=0.1, p_old=0.1):
+    """A random autopilot around the fit, for training: each constant times U(1 - spread, 1 + spread),
+    send delay U(0, send_max); with probability p_old the first training model."""
+    if rng.random() < p_old:
+        return None
+    ap = {k: v * float(rng.uniform(1 - spread, 1 + spread)) for k, v in AP_FIT.items() if k != "send"}
+    ap["send"] = float(rng.uniform(0.0, send_max))
+    return ap
 
 
 def _rays_body():
@@ -197,7 +226,7 @@ class UnderTask:
     """One under-canopy flight in a real world; step() takes the normalised command in [-1, 1]^4."""
 
     def __init__(self, worlds: Worlds, truth_seed: int, ep: Episode, seed: int, gust=GUST_SD, nav="vio",
-                 shield=True):
+                 shield=True, autopilot=None):
         self.W, self.T, self.M, self.ep = worlds, worlds.T[truth_seed], worlds.M, ep
         self.rng = np.random.default_rng(seed)
         self.gust_sd = gust
@@ -213,6 +242,13 @@ class UnderTask:
         self.odom = np.zeros(2)  # odometry drift (IMU + camera): the frame of the local obstacle memory
         self.t = 0.0
         self.last = np.zeros(ACT_DIM)
+        self.past = np.zeros((HIST, ACT_DIM))  # the commands before the last, newest first
+        self.ap = autopilot
+        self.collide_pen = COLLIDE_PEN
+        self.vs = np.zeros(3)  # the autopilot's target velocity
+        self.cur = (np.zeros(3), 0.0)  # the command in force at the autopilot
+        self.queue = []  # commands on their way: (time they take effect, velocity, yaw rate)
+        self.yaw_rate = 0.0
         self.cx, self.cy = ep.start[0] + ep.goal[0], ep.start[1] + ep.goal[1]
         self.cx, self.cy = self.cx / 2, self.cy / 2
         self.mem = np.zeros((MEM, MEM, MEM_H), dtype=bool)  # seen, in the odometry frame (the safety layer)
@@ -323,7 +359,7 @@ class UnderTask:
             [gx / max(dg, 1e-6), gy / max(dg, 1e-6), min(dg, 100.0) / 50.0],
             [cx / CARROT, cy / CARROT, (f3.LOW_M - self.p[2]) / 3.0],
             [vx / V_MAX, vy / V_MAX, self.v[2] / VZ_MAX],
-            [self.p[2] / 5.0], self.last, self.rays / RANGE, self.ego().ravel()])
+            [self.p[2] / 5.0], self.last, self.rays / RANGE, self.ego().ravel(), self.past.ravel()])
         return o.astype(np.float32)
 
     def _shielded(self, vb):
@@ -380,6 +416,8 @@ class UnderTask:
         here (velocity tracking with TAU and A_MAX, gusts); scripts/real_site/sitl_learned.py flies the
         same commands with ArduPilot instead and calls after_move()."""
         a, cmd, yaw_rate = self.command(a)
+        if self.ap is not None:
+            return self._step_ap(a, cmd, yaw_rate)
         dv = (cmd - self.v) * min(1.0, DT / TAU)
         n_ = np.linalg.norm(dv)
         if n_ > A_MAX * DT:
@@ -392,6 +430,42 @@ class UnderTask:
         self.p = self.p + mv
         self.p[2] += g_old - self.T.ground(self.p[0], self.p[1])  # height is kept above the ground below
         self.yaw = (self.yaw + yaw_rate * DT + math.pi) % (2 * math.pi) - math.pi
+        return self.after_move(a, float(np.hypot(mv[0], mv[1])))
+
+    def _step_ap(self, a, cmd, yaw_rate, h=0.01):
+        """step() with the fitted autopilot model (self.ap): delayed commands, two time constants."""
+        ap = self.ap
+        self.queue.append((self.t + ap["send"] + ap["delay"], cmd, yaw_rate))
+        t1, t1z = max(ap["tau1"], h), max(ap["tau1_z"], h)
+        vs, v = self.vs, self.v.copy()
+        r, yaw_d = self.yaw_rate, 0.0
+        mv = np.zeros(3)
+        tt = self.t
+        for _ in range(int(round(DT / h))):
+            while self.queue and self.queue[0][0] <= tt + 1e-9:
+                _, c, cr = self.queue.pop(0)
+                self.cur = (c, cr)
+            c, cr = self.cur
+            acc = np.array([(c[0] - vs[0]) / t1, (c[1] - vs[1]) / t1, (c[2] - vs[2]) / t1z])
+            nh = math.hypot(acc[0], acc[1])
+            if nh > ap["a_max"]:
+                acc[:2] *= ap["a_max"] / nh
+            acc[2] = float(np.clip(acc[2], -ap["a_max_z"], ap["a_max_z"]))
+            vs = vs + acc * h
+            v[:2] += (vs[:2] - v[:2]) * min(1.0, h / max(ap["tau2"], 1e-6))
+            v[2] += (vs[2] - v[2]) * min(1.0, h / max(ap["tau2_z"], 1e-6))
+            r += (cr - r) * min(1.0, h / max(ap["tau_yaw"], 1e-6))
+            mv += v * h
+            yaw_d += r * h
+            tt += h
+        self.vs, self.v, self.yaw_rate = vs, v, r
+        self.gust = self.gust * math.exp(-DT / 2.0) + self.rng.normal(0, self.gust_sd * math.sqrt(1 - math.exp(-DT)), 3)
+        self.gust[2] *= 0.5
+        mv = mv + self.gust * DT
+        g_old = self.T.ground(self.p[0], self.p[1])
+        self.p = self.p + mv
+        self.p[2] += g_old - self.T.ground(self.p[0], self.p[1])
+        self.yaw = (self.yaw + yaw_d + math.pi) % (2 * math.pi) - math.pi
         return self.after_move(a, float(np.hypot(mv[0], mv[1])))
 
     def after_move(self, a, step, dt=DT):
@@ -412,7 +486,7 @@ class UnderTask:
         done = False
         if clr <= 0 or self.p[2] - H_DRONE / 2 <= 0:
             self.res.outcome, self.res.hit = "collided", (kind if clr <= 0 else "ground")
-            rew, done = -COLLIDE_PEN, True
+            rew, done = -self.collide_pen, True
         elif math.hypot(self.p[0] - self.ep.goal[0], self.p[1] - self.ep.goal[1]) <= CLOSE:
             self.res.outcome = "reached"
             rew, done = 3.0, True
@@ -423,6 +497,8 @@ class UnderTask:
         rew -= 0.3 * max(0.0, 1.0 - clr) + 0.01 * float(np.sum((a - self.last) ** 2))
         rew -= 0.02 * max(0.0, self.p[2] - 6.0)  # stay under the crowns, not over them
         self.d_prev = d
+        if HIST:
+            self.past = np.vstack([self.last[None], self.past[:-1]])
         self.last = a
         if not done:
             self._sense()

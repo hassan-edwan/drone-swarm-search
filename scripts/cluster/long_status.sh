@@ -7,7 +7,7 @@
 cd "$(cd "$(dirname "$0")/../.." && pwd)" || exit 1   # the checkout this script is in
 echo "=== checkout: $PWD"
 echo "=== queue"
-squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight,swarm-sitlflight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
+squeue --me --name=swarm-long,swarm-hardtrain,swarm-hard,swarm-flight,swarm-flightap,swarm-flightap0,swarm-sitlflight -o "%.10i %.12j %.8T %.10M %.10l %R" 2>/dev/null || echo "(squeue not available)"
 for D in runs/realism/long_*/ runs/realism/hardtrain*/; do
   D=${D%/}; [ -d "$D" ] || continue
   echo; echo "=== $D"
@@ -67,17 +67,22 @@ if [ -d "$D" ]; then
   fi
 fi
 
-D=runs/realism/flight
-if [ -d "$D" ]; then
-  echo; echo "=== $D (learned flight controller)"
-  [ -f "$D/train_log.csv" ] && tail -1 "$D/train_log.csv" | awk -F, '{printf "iteration %s of %s, %s s so far; training flights: close %s, collided %s\n", $1, "'"${F_ITERS:-500}"'", $12, $4, $5}'
-  LOG=$(ls -t logs/swarm-flight-*.out 2>/dev/null | head -1)
+for D in runs/realism/flight runs/realism/flight_ap runs/realism/flight_ap0; do
+  [ -d "$D" ] || continue
+  case $D in
+    */flight)     J=swarm-flight;     N=500; W="learned flight controller" ;;
+    */flight_ap)  J=swarm-flightap;   N=300; W="retrained against ArduPilot's response, from the first controller" ;;
+    */flight_ap0) J=swarm-flightap0;  N=500; W="retrained against ArduPilot's response, from scratch" ;;
+  esac
+  echo; echo "=== $D ($W)"
+  [ -f "$D/train_log.csv" ] && tail -1 "$D/train_log.csv" | awk -F, '{printf "iteration %s of %s, %s s so far; training flights: close %s, collided %s\n", $1, "'"$N"'", $12, $4, $5}'
+  LOG=$(ls -t logs/$J-*.out 2>/dev/null | head -1)
   [ -n "$LOG" ] && grep -E "^  (planner|tight|it [0-9]+|learned) +all" "$LOG" | tail -8
   if [ -n "$LOG" ]; then
     E=$(grep -iE 'error|traceback|killed|cancelled|time limit' "$LOG" | tail -3)
     [ -n "$E" ] && { echo "problems in $LOG:"; echo "$E"; }
   fi
-fi
+done
 
 D=runs/realism/sitl_flight
 if [ -d "$D" ]; then

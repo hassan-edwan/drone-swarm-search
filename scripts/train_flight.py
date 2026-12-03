@@ -28,6 +28,20 @@ sys.path.insert(0, str(ROOT))
 from swarmsearch import learned_flight as lf  # noqa: E402
 
 _W = None  # worlds, loaded before the workers fork
+# the autopilot the flights use (set in main before the workers fork): "old" (the first training model) or
+# "fit" (fitted to ArduPilot SITL; random around the fit in training, the fit itself in validation)
+_CFG = dict(autopilot="old", spread=0.4, send_max=0.1, p_old=0.1, collide_pen=lf.COLLIDE_PEN)
+
+
+def load_policy(path):
+    """The trained controller in a checkpoint, with the observation it was trained on (lf.set_hist)."""
+    import torch
+    d = torch.load(path, weights_only=False, map_location="cpu")
+    lf.set_hist(d.get("hist", 0))
+    net = make_net()
+    net.load_state_dict(d["net"])
+    net.eval()
+    return net
 
 
 def make_net(hidden=256):
@@ -58,7 +72,16 @@ def _episode(rng, half, truths, gps_share, seed):
     while ep is None:
         ep = _W.sample(rng, half)
     nav = "gps" if rng.random() < gps_share else "vio"
-    return lf.UnderTask(_W, int(rng.choice(truths)), ep, seed=seed, nav=nav)
+    ap = None
+    if _CFG["autopilot"] == "fit":
+        ap = lf.sample_autopilot(rng, _CFG["spread"], _CFG["send_max"], _CFG["p_old"])
+    task = lf.UnderTask(_W, int(rng.choice(truths)), ep, seed=seed, nav=nav, autopilot=ap)
+    task.collide_pen = _CFG["collide_pen"]
+    return task
+
+
+def val_autopilot():
+    return dict(lf.AP_FIT) if _CFG["autopilot"] == "fit" else None
 
 
 def rollout(args):
@@ -112,7 +135,7 @@ def fly_one(args):
     import torch
     torch.set_num_threads(1)
     state, (ep, truth, nav, seed) = args
-    task = lf.UnderTask(_W, truth, ep, seed=seed, nav=nav)
+    task = lf.UnderTask(_W, truth, ep, seed=seed, nav=nav, autopilot=val_autopilot())
     if state is None or state == "tight":
         r = lf.fly(task, state)
     else:
@@ -141,7 +164,7 @@ def summarise(rows):
                         time_close=float(np.mean(t)) if t else float("nan"),
                         final_d=float(np.median([r["final_d"] for r in R])),
                         within15=float(np.mean([r.get("within15", False) for r in R])),
-                        score=float(close - 3 * col))
+                        score=float(close - _CFG.get("col_weight", 3.0) * col))
     return out
 
 
@@ -172,6 +195,16 @@ def main():
     ap.add_argument("--val-flights", type=int, default=60)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--autopilot", default="old", choices=["old", "fit"],
+                    help="fit: train against ArduPilot's fitted response, randomised; validate on the fit")
+    ap.add_argument("--ap-spread", type=float, default=0.4, help="each autopilot constant times U(1-s, 1+s)")
+    ap.add_argument("--send-max", type=float, default=0.1, help="send delay U(0, this) s in training")
+    ap.add_argument("--p-old", type=float, default=0.1, help="share of training flights with the old model")
+    ap.add_argument("--hist", type=int, default=0, help="earlier commands in the observation")
+    ap.add_argument("--collide-pen", type=float, default=lf.COLLIDE_PEN)
+    ap.add_argument("--col-weight", type=float, default=3.0, help="validation score: close - w * collided")
+    ap.add_argument("--init-std", type=float, default=0.25, help="with --init: at least this action spread")
+    ap.add_argument("--init", default="", help="start from this checkpoint (new inputs start at zero weight)")
     ap.add_argument("--eval-only", action="store_true", help="compare best.pt with the route planner")
     ap.add_argument("--out", default="runs/flight")
     a = ap.parse_args()
@@ -181,6 +214,9 @@ def main():
     torch.set_num_threads(a.threads)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    _CFG.update(autopilot=a.autopilot, spread=a.ap_spread, send_max=a.send_max, p_old=a.p_old,
+                collide_pen=a.collide_pen, col_weight=a.col_weight)
+    lf.set_hist(a.hist)
     t0 = time.time()
     _W = lf.Worlds(truth_seeds=tuple(a.train_truths) + tuple(a.val_truths))
     print(f"worlds loaded ({time.time() - t0:.0f} s)", flush=True)
@@ -206,12 +242,26 @@ def main():
 
     net = make_net()
     if a.eval_only:
-        net.load_state_dict(torch.load(out / "best.pt", weights_only=False)["net"])
+        net = load_policy(out / "best.pt")
         rows = validate(net)
         json.dump(dict(**base, learned=rows), open(out / "compare.json", "w"))
         show("learned", summarise(rows))
         return
 
+    if a.init and not (a.resume and (out / "ckpt.pt").exists()):
+        src = torch.load(a.init, weights_only=False, map_location="cpu")["net"]
+        dst = net.state_dict()
+        for k, v in src.items():
+            if dst[k].shape == v.shape:
+                dst[k] = v
+            else:  # the first layers take the new inputs (earlier commands) at the end, at zero weight
+                w = torch.zeros_like(dst[k])
+                w[:, :v.shape[1]] = v
+                dst[k] = w
+        net.load_state_dict(dst)
+        with torch.no_grad():  # explore again: the trained controller's spread has shrunk
+            net.log_std.clamp_(min=float(np.log(a.init_std)))
+        print(f"started from {a.init}", flush=True)
     opt = torch.optim.Adam(net.parameters(), lr=a.lr)
     it0, best, secs0 = 0, -1e9, 0.0
     ck = out / "ckpt.pt"
@@ -293,11 +343,11 @@ def main():
                                         s["all"]["score"]])
             if s["all"]["score"] > best:
                 best = s["all"]["score"]
-                torch.save(dict(net=net.state_dict(), iter=it, val=s), out / "best.pt")
+                torch.save(dict(net=net.state_dict(), iter=it, val=s, hist=lf.HIST, cfg=dict(_CFG)), out / "best.pt")
         torch.save(dict(net=net.state_dict(), opt=opt.state_dict(), iter=it, best=best, secs=time.time() - tstart),
                    str(ck) + ".tmp")
         os.replace(str(ck) + ".tmp", ck)
-        torch.save(dict(net=net.state_dict(), iter=it), out / "model.pt")
+        torch.save(dict(net=net.state_dict(), iter=it, hist=lf.HIST, cfg=dict(_CFG)), out / "model.pt")
     pool.close()
 
 

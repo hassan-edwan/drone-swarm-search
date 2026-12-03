@@ -3,10 +3,10 @@
 # running and has not finished. Training jobs resume from their last checkpoint.
 #   bash scripts/cluster/run.sh                     # account msml642-class
 #   ACCOUNT=other bash scripts/cluster/run.sh
-#   JOBS="flight" bash scripts/cluster/run.sh       # only some of: flight hardtrain hard sitl
+#   JOBS="flight" bash scripts/cluster/run.sh       # only some of: flight flightap flightap0 hardtrain hard sitl
 set -uo pipefail
 ACCOUNT=${ACCOUNT:-msml642-class}
-JOBS=${JOBS:-"flight hardtrain hard sitl"}
+JOBS=${JOBS:-"flightap flightap0"}
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/../.." || exit 1
 REAL_RUN=${REAL_RUN:-runs/realism}
@@ -26,19 +26,23 @@ VENV=${VENV:-$HOME/drone-swarm-search/.venv}
 
 # 3. submit what is not queued, running or finished
 queued=$(squeue --me -h -o "%j" 2>/dev/null)
-submit() {  # name, script, finished-marker
+submit() {  # name, script, finished-marker, [sbatch options]
   local name=$1 script=$2 done_file=$3
+  shift 3
   if grep -qx "$name" <<<"$queued"; then echo "$name: already queued or running"; return; fi
   if [ -f "$done_file" ]; then echo "$name: finished ($done_file); delete it to run again"; return; fi
-  echo -n "$name: "; sbatch -A "$ACCOUNT" "scripts/cluster/$script"
+  echo -n "$name: "; sbatch -A "$ACCOUNT" -J "$name" "$@" "scripts/cluster/$script"
 }
 for j in $JOBS; do
   case $j in
     flight)    submit swarm-flight flight_train.sbatch "$REAL_RUN/flight/compare.json" ;;
+    flightap)  submit swarm-flightap flight_ap.sbatch "$REAL_RUN/flight_ap/compare.json" ;;
+    flightap0) submit swarm-flightap0 flight_ap.sbatch "$REAL_RUN/flight_ap0/compare.json" \
+                 --export=ALL,F_INIT=none,F_ITERS=500,F_OUT=$REAL_RUN/flight_ap0 ;;
     sitl)      submit swarm-sitlflight sitl_flight.sbatch "$REAL_RUN/sitl_flight/summary.md" ;;
     hardtrain) submit swarm-hardtrain realism_hardtrain.sbatch "${H_OUT:-$REAL_RUN/hardtrain}/compare.json" ;;
     hard)      submit swarm-hard realism_hard.sbatch "$REAL_RUN/hard/hard.json" ;;
-    *) echo "unknown job $j (flight, hardtrain, hard, sitl)" ;;
+    *) echo "unknown job $j (flight, flightap, flightap0, hardtrain, hard, sitl)" ;;
   esac
 done
 echo; squeue --me -o "%.10i %.16j %.8T %.10M %.10l %R" 2>/dev/null

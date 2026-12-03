@@ -50,7 +50,7 @@ for D in "${DIRS[@]}"; do
                 -o -name '*.out' -o -name '*.err' -o -name '*.log' -o -name '*.png' -o -name '*.svg' \) \
              -print0 2>/dev/null | sed -z "s|^|$D/|")
   # the learned flight controller's weights (about 0.5 MB), for videos and checks off the cluster
-  for f in runs/realism/flight/best.pt; do
+  for f in runs/realism/flight/best.pt runs/realism/flight_ap/best.pt runs/realism/flight_ap0/best.pt; do
     [ -f "$D/$f" ] && { mkdir -p "$WT/hpc/$name/$(dirname "$f")"; cp -p "$D/$f" "$WT/hpc/$name/$f"; n=$((n + 1)); }
   done
   # where each checkout's code was, so results can be matched to it

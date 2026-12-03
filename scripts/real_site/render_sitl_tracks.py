@@ -63,9 +63,7 @@ def main():
     W = lf.Worlds(truth_seeds=tuple(a.val_truths))
     tf._W = W
     vf = tf.val_flights(max(a.n_flights, max(a.flights) + 1), a.val_truths)
-    net = tf.make_net()
-    net.load_state_dict(torch.load(a.policy, weights_only=False, map_location="cpu")["net"])
-    net.eval()
+    net = tf.load_policy(a.policy)
 
     def policy(o):
         with torch.no_grad():
