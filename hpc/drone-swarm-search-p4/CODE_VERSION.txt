@@ -1,1 +1,1 @@
-1e0e9f0f347c994da861c13b8ba848e8413f9715 Wed Dec 2 21:59:42 2026 +0000 SITL test: 50 ms command latency; route planner hovers while re-planning, charged its 1 s stop
+5878c218eef6d952088486473b50bc357b79ddb1 Thu Dec 3 18:06:54 2026 +0000 Learned flight controller: fit ArduPilot's response, retrain against it
