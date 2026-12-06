@@ -764,6 +764,35 @@ flights:
   (500 iterations).
 - Then the SITL test again, on the same 200 flights.
 
+On the fit with 60 ms send (selection flights, so slightly optimistic): fine-tuned
+85.5% within 5 m / 3.5% collided (iteration 120), from scratch 87.5% / 2.5%
+(iteration 280).
+
+### ArduPilot again, with the retrained controllers
+
+Same 200 flights, same SITL setup (50 ms send delay, turbulence 1.0):
+
+| Controller | Wind | Within 5 m | Within 15 m | Collided | Timed out | Time |
+|---|---|---|---|---|---|---|
+| First | 0.5 | 87.5% | 88% | 9.5% | 3% | 22 s |
+| First | 2 | 85.5% | 85.5% | 9% | 5.5% | 22 s |
+| Retrained from scratch | 0.5 | 87% | 90% | 3% | 10% | 23 s |
+| Retrained from scratch | 2 | 86.5% | 89% | 2% | 11.5% | 23 s |
+| Fine-tuned | 0.5 | 88.5% | 90% | 2.5% | 9% | 24 s |
+| Fine-tuned | 2 | 86.5% | 88.5% | 4.5% | 9% | 23 s |
+
+Collided by navigation, wind 0.5 / 2: from scratch vio 4 / 2%, gps 2 / 2%;
+fine-tuned vio 3 / 4%, gps 2 / 5% (first controller: vio 6 / 6%, gps 13 / 12%).
+
+- Collisions drop from 9–9.5% to 2–4.5%, in line with the fit's prediction,
+  so the fitted model carried over to ArduPilot.
+- Reach is unchanged (86.5–88.5%). The flights that used to crash now mostly
+  time out: timeouts rise from 3–5.5% to 9–11.5%, and the close look takes
+  1–2 s longer.
+- The from-scratch controller holds up better in the stronger wind
+  (2% against 4.5%); with 200 flights the two are within noise of each other
+  (±3 points).
+
 ## Limits
 
 - The lidar is from 2021 and leaf-off; summer cover is estimated from crown
