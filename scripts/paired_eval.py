@@ -16,7 +16,9 @@ Methods (name: what it is):
   planner_team      planner, teammates' future looks simulated, expected time to find
   planner_robust    planner_team, scored on 3 perturbed maps (detection rate, map distortion)
   targets:<path>    a saved target policy, greedy; <path>@calib / @learnpod / @podoracle as for the rule
-A method can be suffixed "+nohz" to fly the obstacle-free generated worlds (scenario hazards=False).
+A method can be suffixed "+nohz" to fly the obstacle-free generated worlds (scenario hazards=False), and
+"~<controller>" to fly every close look under the crowns as a recorded ArduPilot flight of that controller
+(planner, learned_first, learned_scratch, learned_tuned; swarmsearch/close_looks.json), e.g. rule~planner.
 """
 
 import argparse
@@ -37,8 +39,11 @@ def make(name):
     """(policy, env attributes, scenario overrides) for a method name."""
     from swarmsearch.baselines import BeliefGreedy
     from swarmsearch.planner import PlannerPolicy
+    name, _, look = name.partition("~")
     base, _, flag = name.partition("+")
     over = {"hazards": False} if flag == "nohz" else {}
+    if look:  # close looks under the crowns flown by a controller (swarmsearch/close_looks.json)
+        over["close_look"] = look
     if base == "rule":
         return BeliefGreedy(), {}, over
     if base == "rule_view":
@@ -87,7 +92,9 @@ def one(job):
     t0 = time.time()
     m = run_episode(env, pol, sc, seed)
     return dict(c=cname, m=method, seed=seed, found=float(m.get("found_frac", 0.0)),
-                find_time=float(m.get("find_time_frac", np.nan)), secs=time.time() - t0)
+                find_time=float(m.get("find_time_frac", np.nan)), secs=time.time() - t0,
+                **{k: float(m[k]) for k in ("under_checks", "under_finds", "under_blocked", "under_crashes")
+                   if k in m})
 
 
 def main():

@@ -164,6 +164,9 @@ class FieldScenario:
     force: str = ""  # "", "unresponsive", "evasive", "outside", "off_model"
     corner_cutting: bool = True  # interface field shared with the grid scenarios
     site: str = ""  # wilderness: real map layers from scripts/import_site.py instead of generated terrain
+    # Close looks under the crowns flown by a given controller: each one draws a recorded ArduPilot SITL
+    # flight (outcome and time) from swarmsearch/close_looks.json; "" keeps the fixed-time model
+    close_look: str = ""
     # Growing the search (K2): wilderness only. The world is built EXPAND times wider;
     # the drones start on the centre and the area grows once their map puts the
     # person more likely outside than inside (or at a set time).

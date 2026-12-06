@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import functools
 import math
+from pathlib import Path
 
 import numpy as np
 from gymnasium import spaces
@@ -121,6 +122,19 @@ def _pool_matrix(g: int, n: int = POOL) -> np.ndarray:
         M[i] /= M[i].sum()
     return M
 
+
+
+_LOOKS: dict = {}
+
+
+def _close_looks(name):
+    """Recorded close-look flights [(outcome, seconds)] of one controller (swarmsearch/close_looks.json)."""
+    if not name:
+        return None
+    if not _LOOKS:
+        import json
+        _LOOKS.update(json.load(open(Path(__file__).resolve().parents[1] / "close_looks.json"))["flights"])
+    return [(o, float(t)) for o, t in _LOOKS[name]]
 
 class FieldEnv(GridSearchEnv):
     metadata = {"name": "field_search_v0", "render_modes": []}
@@ -219,6 +233,8 @@ class FieldEnv(GridSearchEnv):
         self.under_tried = set()
         self.land_dist = w.extra.get("land_dist")
         self.exec_stats = w.extra.get("exec")
+        self.look_flights = _close_looks(getattr(sc, "close_look", ""))
+        self.under_out = {}
         wm = w.extra.get("wind_mult")
         self._wind_mult_all = wm
         # low cloud: no search height within 10 m of the cloud base; cells needing more are no-fly
@@ -1225,6 +1241,10 @@ class FieldEnv(GridSearchEnv):
             secs = float(self.under_s[ey, ex])  # the planned trip through the real obstacles
         if self.exec_stats:  # stopping, re-planning and holding in the real world take longer
             secs += max(0.0, float(self.exec_stats.get("extra_s", 0.0)))
+        if self.look_flights is not None:  # a recorded flight of the chosen controller, there and back
+            out, t_fly = self.look_flights[int(self.rng.integers(len(self.look_flights)))]
+            secs = h / DESCEND_MPS + 2.0 * t_fly + h / CLIMB_MPS
+            self.under_out[a] = out
         self.mode[a] = "under"
         self.mode_t[a] = max(1, int(np.ceil(secs / fam.step_s)))
         self.mode_target[a] = (int(ex), int(ey))
@@ -1236,11 +1256,20 @@ class FieldEnv(GridSearchEnv):
         ex, ey = self.mode_target[a]
         tx, ty = (int(c) for c in self.true_pos[a])
         self.mode[a] = None
-        p_close = self.under_p[ey, ex] if self.under_p is not None and self.under_p[ey, ex] >= 0 else 1.0
-        if rng.random() >= p_close:  # could not get within sight of the spot under the trees
+        out = self.under_out.pop(a, None)
+        if out == "collided":  # the recorded flight hit something: the drone is lost
+            self.alive[a] = False
+            self.n_crash += 1
+            self.n_under_crash += 1
+            return 0.0
+        if out is not None and out != "reached":  # gave up or ran out of time short of the spot
             self.n_under_blocked += 1
             return 0.0
-        if self.exec_stats:  # what the map did not show: collided, or saw it and turned back
+        p_close = self.under_p[ey, ex] if self.under_p is not None and self.under_p[ey, ex] >= 0 else 1.0
+        if out is None and rng.random() >= p_close:  # could not get within sight of the spot under the trees
+            self.n_under_blocked += 1
+            return 0.0
+        if self.exec_stats and out is None:  # what the map did not show: collided, or saw it and turned back
             u = rng.random()
             if u < self.exec_stats.get("p_collide", 0.0):
                 self.alive[a] = False

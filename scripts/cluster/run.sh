@@ -3,10 +3,10 @@
 # running and has not finished. Training jobs resume from their last checkpoint.
 #   bash scripts/cluster/run.sh                     # account msml642-class
 #   ACCOUNT=other bash scripts/cluster/run.sh
-#   JOBS="flight" bash scripts/cluster/run.sh       # only some of: flight flightap flightap0 hardtrain hard sitl
+#   JOBS="flight" bash scripts/cluster/run.sh       # only some of: flight flightap flightap0 hardtrain hard sitl joint
 set -uo pipefail
 ACCOUNT=${ACCOUNT:-msml642-class}
-JOBS=${JOBS:-"flightap flightap0"}
+JOBS=${JOBS:-"joint"}
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/../.." || exit 1
 REAL_RUN=${REAL_RUN:-runs/realism}
@@ -42,7 +42,8 @@ for j in $JOBS; do
     sitl)      submit swarm-sitlflight sitl_flight.sbatch "$REAL_RUN/sitl_flight/summary.md" ;;
     hardtrain) submit swarm-hardtrain realism_hardtrain.sbatch "${H_OUT:-$REAL_RUN/hardtrain}/compare.json" ;;
     hard)      submit swarm-hard realism_hard.sbatch "$REAL_RUN/hard/hard.json" ;;
-    *) echo "unknown job $j (flight, flightap, flightap0, hardtrain, hard, sitl)" ;;
+    joint)     submit swarm-joint joint.sbatch "$REAL_RUN/joint/joint.json" ;;
+    *) echo "unknown job $j (flight, flightap, flightap0, hardtrain, hard, sitl, joint)" ;;
   esac
 done
 echo; squeue --me -o "%.10i %.16j %.8T %.10M %.10l %R" 2>/dev/null
