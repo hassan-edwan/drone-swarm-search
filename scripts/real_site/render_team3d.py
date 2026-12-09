@@ -418,7 +418,7 @@ def main():
     ta = sim["alert"][0]
     L = sim["log"]
     tt = np.array([r[0] for r in L])
-    jobs = []
+    jobs, reps = [], []
     t = 0.0
     fin = sim["alert"][1]
     t_end = next((r[0] for r in L if r[3][fin] == "descend" and r[1][fin][2] - T.ground(*r[1][fin][:2]) < 22.0), tt[-1])
@@ -432,8 +432,10 @@ def main():
             rate, cap, spd = 1.0 if t > ta + 3 else 1.0, \
                 f"{NAMES[sim['alert'][1]]}'s camera flags a possible person: it heads for a gap and descends", "normal speed"
         li = int(min(len(L) - 1, np.searchsorted(tt, t)))
+        n_rep = 2 if rate > 1.0 else 1  # fast-forward: every other frame, each shown twice
         jobs.append((len(jobs), li, cap, "Close look next: the learned flight controller", spd))
-        t += rate / FPS
+        reps.append(n_rep)
+        t += n_rep * rate / FPS
     if a.frames:
         jobs = jobs[: a.frames]
     J = dict(world=rec["world"], far=far, box=box, z0=z0, person=person,
@@ -441,7 +443,7 @@ def main():
              cy=sim["cy"], lkp=lkp, b0max=float(sim["snaps"][0][1].max()), map_png=str(work / "map.png"), map_x0=mx0, map_y1=my1, map_span=span)
     jp = work / "job.pkl"
     pickle.dump(J, open(jp, "wb"))
-    print(f"{len(jobs)} frames ({len(jobs) / FPS:.0f} s of video)", flush=True)
+    print(f"{len(jobs)} frames to render ({sum(reps[:len(jobs)]) / FPS:.0f} s of video)", flush=True)
     if a.stills is not None:
         _init(str(S), str(jp))
         for n_ in a.stills:
@@ -460,7 +462,7 @@ def main():
         for fi, im in ex.map(frame, jobs, chunksize=4):
             done[fi] = im
             while nxt in done:
-                ff.stdin.write(np.asarray(done.pop(nxt)).tobytes())
+                ff.stdin.write(np.asarray(done.pop(nxt)).tobytes() * reps[nxt])
                 nxt += 1
                 if nxt % 48 == 0:
                     print(f"frame {nxt}/{len(jobs)}  {time.time() - t0:.0f}s", flush=True)
