@@ -793,6 +793,48 @@ fine-tuned vio 3 / 4%, gps 2 / 5% (first controller: vio 6 / 6%, gps 13 / 12%).
   (2% against 4.5%); with 200 flights the two are within noise of each other
   (±3 points).
 
+### The two learned parts together (`scripts/cluster/joint.sbatch`)
+
+Full searches on the two real sites, 300 missions each, the same missions for
+every method, 2 drones, 90 minutes. The search method (the rule, or tuning
+member 4) picks where to look. Every close look under the crowns is one of the
+recorded ArduPilot SITL flights of a controller, drawn at random
+(`swarmsearch/close_looks.json`, `FieldScenario.close_look`): its outcome
+(reached, gave up, timed out, collided: the drone is lost) and its time, flown
+there and back, plus the descent and climb. "Fixed" is the earlier model: a
+fixed time, and the look always gets there.
+
+Share found, and each controller against the current method flying the looks
+(paired, ± one standard error, percentage points):
+
+| Site | Search | Fixed | Current method | First learned | Retrained, scratch | Retrained, fine-tuned |
+|---|---|---|---|---|---|---|
+| Hamlet | rule | 24.7% (−2.2 ± 1.7) | 26.9% | 24.6% (−2.3 ± 1.7) | 25.3% (−1.6 ± 1.7) | 26.1% (−0.8 ± 1.7) |
+| Hamlet | member 4 | 27.7% (−0.6 ± 1.9) | 28.2% | 25.2% (−3.1 ± 1.9) | 28.0% (−0.2 ± 1.8) | 25.5% (−2.7 ± 1.7) |
+| Catoctin | rule | 9.1% (−1.2 ± 0.7) | 10.3% | 10.3% (0.0 ± 0.9) | 10.2% (−0.1 ± 1.0) | 9.8% (−0.6 ± 0.7) |
+| Catoctin | member 4 | 10.7% (+0.6 ± 0.5) | 10.2% | 10.1% (−0.1 ± 0.7) | 9.7% (−0.4 ± 0.6) | 9.7% (−0.4 ± 0.6) |
+
+Close looks per mission (hamlet, rule): checks, gave up or timed out, drones lost.
+
+| | Fixed | Current method | First learned | Retrained, scratch | Retrained, fine-tuned |
+|---|---|---|---|---|---|
+| Checks | 25.2 | 21.8 | 15.8 | 20.8 | 20.0 |
+| Short of the spot | 2.0 | 16.1 | 0.6 | 1.9 | 1.6 |
+| Drones lost | 0 | 0.20 | 1.39 | 0.50 | 0.62 |
+
+- Which controller flies the close looks barely changes the share found: no
+  difference reaches two standard errors. Close looks almost never find the
+  person (about one find per 100 missions): at these sites the alerts under
+  dense crowns are nearly all false alarms, and the person is mostly found
+  from above.
+- The cost shows in drones: the first learned controller loses 1.4 of the 2
+  drones per hamlet mission, the retrained ones 0.4 to 0.7, the current method
+  0.2. The current method gives up on three looks in four, but quickly.
+- Member 4's lead over the rule holds with flown close looks (hamlet +3.0
+  fixed, +1.3 to +3.6 with the controllers).
+- The close-look flights are drawn from the 200 held-out flights, not flown
+  at each mission's own alert spot.
+
 ## Limits
 
 - The lidar is from 2021 and leaf-off; summer cover is estimated from crown
