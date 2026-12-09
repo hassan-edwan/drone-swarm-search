@@ -394,7 +394,27 @@ def build_realistic(p, site_dir, M, T, box, z0, cuts):
                               linkInertialFramePositions=[[0, 0, 0]] * nl,
                               linkInertialFrameOrientations=[[0, 0, 0, 1]] * nl, linkParentIndices=[0] * nl,
                               linkJointTypes=[p.JOINT_FIXED] * nl, linkJointAxis=[[0, 0, 1]] * nl)
+    if _W.get("rec", {}).get("person") is not None:
+        add_person(p, _W["rec"]["person"])
     return p, drone, dict(layers=layers, strands=strands)
+
+
+def add_person(p, xyz, yaw=0.0):
+    """A standing person (1.75 m, red jacket, dark trousers) at a scene point (local z = the ground)."""
+    x, y, z = xyz
+    c, s_ = math.cos(yaw), math.sin(yaw)
+    parts = [(p.GEOM_CYLINDER, dict(radius=0.075, length=0.85), [0.11 * -s_, 0.11 * c, 0.425], [0.12, 0.13, 0.2, 1]),
+             (p.GEOM_CYLINDER, dict(radius=0.075, length=0.85), [-0.11 * -s_, -0.11 * c, 0.425], [0.12, 0.13, 0.2, 1]),
+             (p.GEOM_BOX, dict(halfExtents=[0.13, 0.22, 0.3]), [0, 0, 1.15], [0.86, 0.10, 0.08, 1]),
+             (p.GEOM_CYLINDER, dict(radius=0.055, length=0.6), [0.27 * -s_, 0.27 * c, 1.12], [0.86, 0.10, 0.08, 1]),
+             (p.GEOM_CYLINDER, dict(radius=0.055, length=0.6), [-0.27 * -s_, -0.27 * c, 1.12], [0.86, 0.10, 0.08, 1]),
+             (p.GEOM_SPHERE, dict(radius=0.12), [0, 0, 1.6], [0.85, 0.66, 0.52, 1])]
+    ids = []
+    for kind, kw, pos, rgba in parts:
+        vs = p.createVisualShape(kind, rgbaColor=rgba, **kw)
+        ids.append(p.createMultiBody(baseMass=0, baseVisualShapeIndex=vs, basePosition=[x + pos[0], y + pos[1], z + pos[2]],
+                                     baseOrientation=p.getQuaternionFromEuler([0, 0, yaw])))
+    return ids
 
 
 def render(p, eye, target, w, h, fov, up=(0, 0, 1), near=0.3):
@@ -692,6 +712,9 @@ def main():
     ap.add_argument("--rec", default="", help="reuse a flight saved by an earlier run (skips flying it again), or "
                     "one recorded by record_learned.py")
     ap.add_argument("--title", default="", help="headline (default: Detect and avoid under the trees)")
+    ap.add_argument("--subtitle", default="", help="second line (default: none)")
+    ap.add_argument("--person", type=float, nargs=2, default=None, metavar=("X", "Y"),
+                    help="draw a missing person standing at this point (metres east and north of the site centre)")
     a = ap.parse_args()
     S = Path(a.site)
     M, T = worlds(S, a.fine_from, a.shift, a.world)
@@ -699,6 +722,8 @@ def main():
     rec = pickle.load(open(a.rec, "rb")) if a.rec else fly(a, M, T)
     if a.title:
         rec["title"] = a.title
+    if a.subtitle:
+        rec["subtitle"] = a.subtitle
     print(f"check {a.check}: {rec['outcome']}, reached {rec['reached']}, {rec['replans']} re-plans, "
           f"{rec['time_s']:.0f} s (planned {rec['planned_s']:.0f} s), detected {rec['detected']}, "
           f"events {[(e[0], round(e[1], 1)) for e in rec['events']]} ({time.time() - t0:.0f}s)", flush=True)
@@ -709,6 +734,8 @@ def main():
         rec["far"] = (max(0, i0 - F_), min(T.n, i1 + F_), max(0, j0 - F_), min(T.n, j1 + F_))
     z0 = float(T.dtm[i0:i1, j0:j1].min())
     rec.update(box=box, z0=z0)
+    if a.person is not None:
+        rec["person"] = (a.person[0], a.person[1], float(T.ground(*a.person)) - z0)
     rec["P"] = np.array([(q[1], q[2], q[3] - z0) for q in rec["trace"]])
     rec["tt"] = np.array([q[0] for q in rec["trace"]])
     rec["modes"] = [q[4] for q in rec["trace"]]
