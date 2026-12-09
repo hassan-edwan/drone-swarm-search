@@ -1,1 +1,1 @@
-5878c218eef6d952088486473b50bc357b79ddb1 Thu Dec 3 18:06:54 2026 +0000 Learned flight controller: fit ArduPilot's response, retrain against it
+383d6c3b0c2ff860125633fa9e936f18f37b50e8 Tue Dec 8 22:18:00 2026 +0000 Cluster: cleanup script that frees the home quota, keeping what the joint evaluation needs
