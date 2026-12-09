@@ -198,14 +198,21 @@ def make_drone(p):
 
 
 def _init(site_dir, job_path):
+    import fcntl
+    import gc
     J = pickle.load(open(job_path, "rb"))
-    M = w3.load(Path(site_dir) / "world_map.npz")
-    T = w3.load(Path(site_dir) / f"world_truth_{J['world']}.npz")
-    ra._W["style"] = "realistic"
-    ra._W["rec"] = dict(far=J["far"], local_abs=np.zeros((0, 3)), nlocal=[0], person=J["person_local"])
-    p, d0, slabs = ra.build_scene(site_dir, M, T, J["box"], J["z0"], "realistic")
-    drones = [d0] + [make_drone(p) for _ in range(2)]
-    outer_ring(p, T, J["far"], J["z0"])
+    # one worker builds its scene at a time: building needs several GB more than rendering
+    with open(Path(job_path).with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        M = w3.load(Path(site_dir) / "world_map.npz")
+        T = w3.load(Path(site_dir) / f"world_truth_{J['world']}.npz")
+        ra._W["style"] = "realistic"
+        ra._W["rec"] = dict(far=J["far"], local_abs=np.zeros((0, 3)), nlocal=[0], person=J["person_local"])
+        p, d0, slabs = ra.build_scene(site_dir, M, T, J["box"], J["z0"], "realistic")
+        drones = [d0] + [make_drone(p) for _ in range(2)]
+        outer_ring(p, T, J["far"], J["z0"])
+        del M, slabs
+        gc.collect()
     _S.update(J=J, T=T, p=p, drones=drones)
 
 
