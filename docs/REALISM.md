@@ -830,8 +830,10 @@ Close looks per mission (hamlet, rule): checks, gave up or timed out, drones los
 - The cost shows in drones: the first learned controller loses 1.4 of the 2
   drones per hamlet mission, the retrained ones 0.4 to 0.7, the current method
   0.2. The current method gives up on three looks in four, but quickly.
-- Member 4's lead over the rule holds with flown close looks (hamlet +3.0
-  fixed, +1.3 to +3.6 with the controllers).
+- Member 4's lead over the rule shrinks with flown close looks: hamlet +3.0
+  ± 1.9 with the fixed model, −0.6 to +2.7 with the four controllers;
+  Catoctin +1.6 ± 1.1 fixed, −0.5 to −0.2 flown. None of these is beyond two
+  standard errors.
 - The close-look flights are drawn from the 200 held-out flights, not flown
   at each mission's own alert spot.
 
