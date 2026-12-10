@@ -46,6 +46,9 @@ def make(name):
         over["close_look"] = look
     if base == "rule":
         return BeliefGreedy(), {}, over
+    if base == "sweep":  # fixed lawnmower sweep
+        from swarmsearch.baselines import Lawnmower
+        return Lawnmower(), {}, over
     if base == "rule_view":
         return BeliefGreedy(), {"view_value": True}, over
     if base == "rule_adaptive":
