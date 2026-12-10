@@ -396,6 +396,8 @@ def build_realistic(p, site_dir, M, T, box, z0, cuts):
                               linkJointTypes=[p.JOINT_FIXED] * nl, linkJointAxis=[[0, 0, 1]] * nl)
     if _W.get("rec", {}).get("person") is not None:
         add_person(p, _W["rec"]["person"])
+    if _W.get("rec", {}).get("clue") is not None:
+        add_clue(p, _W["rec"]["clue"])
     return p, drone, dict(layers=layers, strands=strands)
 
 
@@ -411,6 +413,19 @@ def add_person(p, xyz, yaw=0.0):
              (p.GEOM_SPHERE, dict(radius=0.12), [0, 0, 1.6], [0.85, 0.66, 0.52, 1])]
     ids = []
     for kind, kw, pos, rgba in parts:
+        vs = p.createVisualShape(kind, rgbaColor=rgba, **kw)
+        ids.append(p.createMultiBody(baseMass=0, baseVisualShapeIndex=vs, basePosition=[x + pos[0], y + pos[1], z + pos[2]],
+                                     baseOrientation=p.getQuaternionFromEuler([0, 0, yaw])))
+    return ids
+
+
+def add_clue(p, xyz):
+    """A clue the person dropped: a red backpack lying on its side and an orange jacket beside it."""
+    x, y, z = xyz
+    parts = [(p.GEOM_BOX, dict(halfExtents=[0.3, 0.2, 0.14]), [0, 0, 0.14], [0.85, 0.08, 0.06, 1], 0.4),
+             (p.GEOM_BOX, dict(halfExtents=[0.45, 0.32, 0.04]), [0.75, 0.35, 0.04], [0.98, 0.5, 0.05, 1], -0.5)]
+    ids = []
+    for kind, kw, pos, rgba, yaw in parts:
         vs = p.createVisualShape(kind, rgbaColor=rgba, **kw)
         ids.append(p.createMultiBody(baseMass=0, baseVisualShapeIndex=vs, basePosition=[x + pos[0], y + pos[1], z + pos[2]],
                                      baseOrientation=p.getQuaternionFromEuler([0, 0, yaw])))
@@ -713,6 +728,8 @@ def main():
                     "one recorded by record_learned.py")
     ap.add_argument("--title", default="", help="headline (default: Detect and avoid under the trees)")
     ap.add_argument("--subtitle", default="", help="second line (default: none)")
+    ap.add_argument("--clue", type=float, nargs=2, default=None, metavar=("X", "Y"),
+                    help="draw a clue (a dropped red backpack and jacket) at this point")
     ap.add_argument("--person", type=float, nargs=2, default=None, metavar=("X", "Y"),
                     help="draw a missing person standing at this point (metres east and north of the site centre)")
     a = ap.parse_args()
@@ -736,6 +753,8 @@ def main():
     rec.update(box=box, z0=z0)
     if a.person is not None:
         rec["person"] = (a.person[0], a.person[1], float(T.ground(*a.person)) - z0)
+    if a.clue is not None:
+        rec["clue"] = (a.clue[0], a.clue[1], float(T.ground(*a.clue)) - z0)
     rec["P"] = np.array([(q[1], q[2], q[3] - z0) for q in rec["trace"]])
     rec["tt"] = np.array([q[0] for q in rec["trace"]])
     rec["modes"] = [q[4] for q in rec["trace"]]

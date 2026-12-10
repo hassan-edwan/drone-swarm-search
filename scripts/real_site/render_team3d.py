@@ -11,8 +11,11 @@ The search: three drones take off from a clearing and share one probability map 
 (a prior round the last-seen point, on 40 m cells). Each picks the cell the rule picks (the highest chance of
 the person per metre flown, among cells no teammate is heading for), flies there 45 m above the ground and
 looks; an empty look lowers that cell's chance by the chance a look there would have seen the person (lower
-under thick canopy). A look at the person's cell sees them with that same chance (seeded draw). When a camera
-flags the person, that drone flies to the gap in the canopy nearest the spot and descends; the close look
+under thick canopy). The person stands under solid canopy, where no camera above the trees could see them, so
+the cue is what a camera can see: the backpack they dropped in a small opening nearby (--clue). A look at that
+cell flags it only if nothing blocks the line from the camera to it (in the voxel world) and a seeded draw
+passes. That drone keeps its camera on the clue, then flies to the nearest gap it can descend through and
+descends; the close look
 itself is the learned flight controller's recorded flight (render_avoid.py --rec ... --person X Y).
 
 This search is simulated for the video, with the same rule and detection model as the field simulator, but
@@ -81,7 +84,32 @@ def find_pad(T, person, lo=160.0, hi=260.0):
     return best[1]
 
 
-def simulate(T, person, gap, pad, lkp, seed):
+def line_of_sight(T, a, b, step=0.5):
+    """True if no voxel (foliage, trunk, building, wire) lies between points a and b (x, y, z above sea level)."""
+    n = max(2, int(np.linalg.norm(b - a) / step))
+    for s_ in np.linspace(0.02, 0.98, n):
+        q = a + (b - a) * s_
+        i, j = T.ij(q[0], q[1])
+        k = int(q[2] - T.ground(q[0], q[1]))
+        if 0 <= i < T.n and 0 <= j < T.n and 0 <= k < w3.NZ and T.occ[i, j, k]:
+            return False
+    return True
+
+
+TURN = math.radians(45.0)  # max turn rate, rad/s
+
+
+def _turn(yaw, want, dt):
+    d = (want - yaw + math.pi) % (2 * math.pi) - math.pi
+    return yaw + max(-TURN * dt, min(TURN * dt, d))
+
+
+def _ease(yaw, want):
+    """Fly slower while still turning towards the goal (full speed once within about 25 degrees)."""
+    return float(np.clip(math.cos((want - yaw + math.pi) % (2 * math.pi) - math.pi) * 1.1, 0.15, 1.0))
+
+
+def simulate(T, person, gap, pad, lkp, seed, clue=None, p_clue=0.8):
     rng = np.random.default_rng(seed)
     c0 = np.array(lkp) - CELL * NCELL / 2 + CELL / 2  # centre of cell (0, 0) (x east, y north)
     cx = c0[0] + CELL * np.arange(NCELL)
@@ -95,7 +123,11 @@ def simulate(T, person, gap, pad, lkp, seed):
     dt = 0.1
     n = 3
     pos = [np.array([pad[0] + 5.0 * (k - 1), pad[1], T.ground(*pad)]) for k in range(n)]
-    st = [dict(mode="takeoff", goal=None, wait=1.5 * k, look=0.0, yaw=0.0) for k in range(n)]
+    st = [dict(mode="takeoff", goal=None, wait=1.5 * k, look=0.0, yaw=0.0, cam=None, seen=False) for k in range(n)]
+    ci = cj = None
+    if clue is not None:
+        ci = int(np.argmin(np.abs(cx - clue[0])))
+        cj = int(np.argmin(np.abs(cy - clue[1])))
     log = []  # per step: t, positions, yaws, modes, goal cells
     snaps = [(0.0, b.copy(), np.zeros_like(b, int))]
     looks = np.zeros_like(b, int)
@@ -132,35 +164,49 @@ def simulate(T, person, gap, pad, lkp, seed):
                 d = tgt - p[:2]
                 L = float(np.linalg.norm(d))
                 if L > 0.5:
-                    s["yaw"] = math.atan2(d[1], d[0])
-                    step = min(L, SPEED * dt)
+                    want = math.atan2(d[1], d[0])
+                    s["yaw"] = _turn(s["yaw"], want, dt)
+                    step = min(L, SPEED * dt * _ease(s["yaw"], want))
                     p[:2] += d / L * step
                     p[2] += (T.ground(p[0], p[1]) + CRUISE - p[2]) * 0.2
                 else:
                     s["mode"], s["look"] = "look", LOOK_S
+                    gx_, gy_ = cx[s["goal"][0]], cy[s["goal"][1]]
+                    s["cam"] = (gx_, gy_, T.ground(gx_, gy_))
+                    # the camera sees the clue only if it lies in this cell and nothing blocks the line to it
+                    s["seen"] = (clue is not None and s["goal"] == (ci, cj)
+                                 and line_of_sight(T, p.copy(), np.array([clue[0], clue[1], T.ground(*clue[:2]) + 0.3]))
+                                 and rng.random() < p_clue)
             elif s["mode"] == "look":
                 s["look"] -= dt
-                s["yaw"] += 0.35 * dt
+                s["yaw"] += 0.12 * dt
+                if s["seen"] and s["look"] <= LOOK_S - 1.5:
+                    alert = (t, k)
+                    events.append((t, k, "alert"))
+                    s["mode"], s["look"] = "confirm", 3.0
+                    s["cam"] = (clue[0], clue[1], T.ground(*clue[:2]))
+                    snaps.append((t, b.copy(), looks.copy()))
+                    continue
                 if s["look"] <= 0:
                     i, j = s["goal"]
                     looks[i, j] += 1
-                    if (i, j) == (pi, pj) and rng.random() < pod[i, j]:
-                        alert = (t, k)
-                        events.append((t, k, "alert"))
-                        s["mode"] = "to_gap"
-                    else:
-                        b[i, j] *= 1 - pod[i, j]
-                        b /= b.sum()
-                        events.append((t, k, "empty"))
-                        s["goal"] = None
-                        s["mode"] = "choose"
+                    b[i, j] *= 1 - pod[i, j]
+                    b /= b.sum()
+                    events.append((t, k, "empty"))
+                    s["goal"] = None
+                    s["cam"] = None
+                    s["mode"] = "choose"
                     snaps.append((t, b.copy(), looks.copy()))
+            elif s["mode"] == "confirm":  # hover over the clue, camera on it
+                s["look"] -= dt
+                if s["look"] <= 0:
+                    s["mode"] = "to_gap"
             elif s["mode"] == "to_gap":
                 d = np.array(gap[:2]) - p[:2]
                 L = float(np.linalg.norm(d))
+                s["yaw"] = _turn(s["yaw"], math.atan2(d[1], d[0]), dt) if L > 3 else s["yaw"]
                 if L > 0.3:
-                    s["yaw"] = math.atan2(d[1], d[0])
-                    p[:2] += d / L * min(L, SPEED * dt)
+                    p[:2] += d / L * min(L, SPEED * dt * (_ease(s["yaw"], math.atan2(d[1], d[0])) if L > 3 else 1.0))
                     p[2] += (T.ground(p[0], p[1]) + CRUISE - p[2]) * 0.2
                 else:
                     s["mode"] = "descend"
@@ -169,11 +215,12 @@ def simulate(T, person, gap, pad, lkp, seed):
                 if p[2] <= gap[2] + 0.01:
                     s["mode"] = "done"
         log.append((t, [q.copy() for q in pos], [s["yaw"] for s in st], [s["mode"] for s in st],
-                    [s["goal"] for s in st]))
+                    [s["goal"] for s in st], [s["cam"] for s in st]))
         t += dt
         if alert is not None and st[alert[1]]["mode"] == "done":
             break
     return dict(log=log, snaps=snaps, events=events, alert=alert, cx=cx, cy=cy, pod=pod, person_cell=(pi, pj),
+                clue_cell=(ci, cj),
                 prior=prior / prior.sum())
 
 
@@ -207,7 +254,8 @@ def _init(site_dir, job_path):
         M = w3.load(Path(site_dir) / "world_map.npz")
         T = w3.load(Path(site_dir) / f"world_truth_{J['world']}.npz")
         ra._W["style"] = "realistic"
-        ra._W["rec"] = dict(far=J["far"], local_abs=np.zeros((0, 3)), nlocal=[0], person=J["person_local"])
+        ra._W["rec"] = dict(far=J["far"], local_abs=np.zeros((0, 3)), nlocal=[0], person=J["person_local"],
+                            clue=J["clue_local"])
         p, d0, slabs = ra.build_scene(site_dir, M, T, J["box"], J["z0"], "realistic")
         drones = [d0] + [make_drone(p) for _ in range(2)]
         outer_ring(p, T, J["far"], J["z0"])
@@ -246,17 +294,26 @@ def outer_ring(p, T, hole, z0, step=8):
     p.changeVisualShape(body, -1, textureUniqueId=p.loadTexture(str(tex)), rgbaColor=[1, 1, 1, 1])
 
 
-def view(k, pos, yaw, mode):
-    """Chase camera behind and above drone k, looking ahead and down at the canopy."""
+def view(k, pos, yaw, mode, agl):
+    """Chase camera behind and above drone k, looking ahead and down at the canopy; it moves smoothly between
+    the low take-off view, the cruise view and the view down through the gap."""
     hd = np.array([math.cos(yaw), math.sin(yaw), 0.0])
-    if mode == "descend":
-        return pos - 9.0 * hd + np.array([0, 0, 16.0]), pos + np.array([0, 0, -6.0])
-    if mode in ("takeoff",) and pos[2] < 20:
-        return pos - 16.0 * hd + np.array([0, 0, 9.0]), pos + 4.0 * hd
-    return pos - 26.0 * hd + np.array([0, 0, 17.0]), pos + 22.0 * hd + np.array([0, 0, -22.0])
+    up = np.array([0, 0, 1.0])
+    cruise = (pos - 26.0 * hd + 17.0 * up, pos + 22.0 * hd - 22.0 * up)
+    if mode == "takeoff":
+        w = float(np.clip((agl - 8.0) / 25.0, 0, 1))
+        low = (pos - 16.0 * hd + 9.0 * up, pos + 4.0 * hd)
+    elif mode in ("descend", "done"):
+        w = float(np.clip(1 - (CRUISE - agl) / 10.0, 0, 1))
+        low = (pos - 9.0 * hd + 16.0 * up, pos - 6.0 * up)
+    else:
+        return cruise
+    w = w * w * (3 - 2 * w)
+    return tuple(w * c + (1 - w) * l_ for c, l_ in zip(cruise, low))
 
 
 MODE_TXT = {"takeoff": "taking off", "choose": "choosing", "fly": "flying to the next cell", "look": "looking",
+            "confirm": "camera on the clue",
             "to_gap": "flying to a gap in the canopy", "descend": "descending through the gap", "done": "under the canopy"}
 
 
@@ -264,7 +321,7 @@ def frame(job):
     fi, li, cap1, cap2, speed = job
     J, T, p, drones = _S["J"], _S["T"], _S["p"], _S["drones"]
     z0 = J["z0"]
-    t, P, Y, modes, goals = J["log"][li]
+    t, P, Y, modes, goals, cams = J["log"][li]
     Ploc = [np.array([q[0], q[1], q[2] - z0]) for q in P]
     for d, q, yw in zip(drones, Ploc, Y):
         p.resetBasePositionAndOrientation(d, q.tolist(), p.getQuaternionFromEuler([0, 0, yw]))
@@ -272,7 +329,8 @@ def frame(job):
     dc = ImageDraw.Draw(canvas)
     f_b, f_s, f_m = ra.font(26, True), ra.font(18), ra.font(20, True)
     for k in range(3):
-        eye, look = view(k, Ploc[k], Y[k], modes[k])
+        agl = P[k][2] - T.ground(P[k][0], P[k][1])
+        eye, look = view(k, Ploc[k], Y[k], modes[k], agl)
         rgb, depth, Mx = ra.render(p, eye, look, PW, PH, 62)
         img = Image.fromarray(rgb)
         dr = ImageDraw.Draw(img)
@@ -293,14 +351,17 @@ def frame(job):
                 r_ = 13 if j_ == k else 8
                 dr.ellipse((x_ - r_, y_ - r_, x_ + r_, y_ + r_), outline=COLS[j_], width=3)
                 dr.text((x_ + r_ + 4, y_ - 12), NAMES[j_], fill=COLS[j_], font=f_m)
+        # what the drone's own camera sees, zoomed in on the spot it is looking at
+        if cams[k] is not None and modes[k] in ("look", "confirm"):
+            camera_inset(img, k, Ploc[k], Y[k], np.array([cams[k][0], cams[k][1], cams[k][2] - z0]),
+                         found=modes[k] == "confirm")
         # head-up line
-        agl = P[k][2] - T.ground(P[k][0], P[k][1])
         dr.rectangle((0, 0, PW, 34), fill=(0, 0, 0))
         dr.text((10, 5), f"{NAMES[k]}", fill=COLS[k], font=f_b)
         dr.text((60, 8), f"{agl:4.0f} m up   ·   {MODE_TXT.get(modes[k], modes[k])}", fill=(220, 230, 225), font=f_s)
         if J["alert"] and k == J["alert"][1] and t >= J["alert"][0]:
             dr.rectangle((0, PH - 40, PW, PH), fill=(170, 20, 20))
-            dr.text((12, PH - 34), "CAMERA ALERT: possible person under the trees", fill=(255, 255, 255), font=f_m)
+            dr.text((12, PH - 34), f"{NAMES[k]} CAMERA: red backpack in an opening; person may be under trees nearby", fill=(255, 255, 255), font=f_m)
         ox, oy = (k % 2) * (PW + 8), TOP + (k // 2) * (PH + 8)
         canvas.paste(img, (ox, oy))
         dc.rectangle((ox, oy, ox + PW - 1, oy + PH - 1), outline=COLS[k], width=3)
@@ -316,6 +377,32 @@ def frame(job):
     dc.text((16, H - 28), "Simulated: drones, the missing person, detections. The search uses the rule on a shared "
             "probability map; the drones do not see the person marker.", fill=(224, 170, 110), font=ra.font(16))
     return fi, canvas
+
+
+IW, IH = 400, 225  # camera inset
+
+
+def camera_inset(img, k, eye, yaw, target, found):
+    """The drone's camera (under its body, zoomed) pointed at the cell it is checking; once the detector has
+    flagged the clue, a box round it."""
+    J, p = _S["J"], _S["p"]
+    e = eye + np.array([0, 0, -0.4])
+    # straight down, so "up" in the picture is the drone's heading; zoomed further in once the clue is flagged
+    rgb, depth, Mx = ra.render(p, e, target, IW, IH, 7 if found else 26, up=(math.cos(yaw), math.sin(yaw), 0.0))
+    ins = Image.fromarray(rgb)
+    d = ImageDraw.Draw(ins)
+    if found:
+        cl = np.array(J["clue_local"]) + np.array([0.35, 0.15, 0.1])
+        sc, ok = ra.project(Mx, [cl], IW, IH)
+        if ok[0]:
+            x_, y_ = sc[0, 0], sc[0, 1]
+            d.rectangle((x_ - 45, y_ - 40, x_ + 45, y_ + 40), outline=(255, 230, 0), width=3)
+            d.rectangle((x_ - 45, y_ - 66, x_ + 95, y_ - 42), fill=(255, 230, 0))
+            d.text((x_ - 41, y_ - 64), "red backpack", fill=(0, 0, 0), font=ra.font(17, True))
+    d.rectangle((0, 0, IW, 26), fill=(0, 0, 0))
+    d.text((8, 4), f"{NAMES[k]} camera, zoomed in", fill=(255, 255, 255), font=ra.font(16, True))
+    d.rectangle((0, 0, IW - 1, IH - 1), outline=(255, 255, 255), width=2)
+    img.paste(ins, (img.width - IW - 10, 44))
 
 
 def team_map(J, T, t, P, li):
@@ -354,8 +441,9 @@ def team_map(J, T, t, P, li):
         x_, y_ = toimg(P[k][0], P[k][1])
         dr.ellipse((x_ - 7, y_ - 7, x_ + 7, y_ + 7), fill=COLS[k], outline=(0, 0, 0))
     if J["alert"] and t >= J["alert"][0]:
-        ax_, ay_ = toimg(*J["person"][:2])
-        dr.ellipse((ax_ - 16, ay_ - 16, ax_ + 16, ay_ + 16), outline=(255, 230, 0), width=3)
+        ax_, ay_ = toimg(*J["clue"][:2])
+        dr.polygon([(ax_, ay_ - 9), (ax_ + 9, ay_), (ax_, ay_ + 9), (ax_ - 9, ay_)], fill=(255, 230, 0), outline=(0, 0, 0))
+        dr.text((ax_ + 11, ay_ - 9), "backpack", fill=(255, 230, 0), font=f)
     full = Image.new("RGB", (PW, PH), (14, 15, 18))
     full.paste(im, (0, 0))
     d2 = ImageDraw.Draw(full)
@@ -374,6 +462,9 @@ def main():
     ap.add_argument("--site", default="sites/catoctin_west")
     ap.add_argument("--rec", required=True, help="the close look, recorded by record_learned.py")
     ap.add_argument("--seed", type=int, default=0, help="detection draws")
+    ap.add_argument("--clue", type=float, nargs=2, default=(114.5, -155.5), metavar=("X", "Y"),
+                    help="where the person dropped their backpack: in an opening, seen from above (the person, "
+                         "under the canopy, is not)")
     ap.add_argument("--slow-until", type=float, default=25.0, help="mission seconds shown at normal speed first")
     ap.add_argument("--fast", type=float, default=5.0, help="speed-up after that, until the alert")
     ap.add_argument("--workers", type=int, default=4)
@@ -392,7 +483,8 @@ def main():
     gap = (sx_, sy_, float(rec["trace"][0][3]))
     lkp = (tx - 95.0, ty + 70.0)
     pad = find_pad(T, person)
-    sim = simulate(T, person, gap, pad, lkp, a.seed)
+    clue = (a.clue[0], a.clue[1], float(T.ground(*a.clue)))
+    sim = simulate(T, person, gap, pad, lkp, a.seed, clue=clue)
     print(f"pad {np.round(pad, 1)}, alert {sim['alert']}, looks {len(sim['events'])}, "
           f"mission {sim['log'][-1][0]:.0f} s, events {[(round(e[0]), e[1], e[2]) for e in sim['events']]}", flush=True)
     if a.plan_only:
@@ -425,12 +517,16 @@ def main():
     while t <= t_end:
         if t < a.slow_until:
             rate, cap, spd = 1.0, "Release: three drones take off and spread out over the forest", "normal speed"
-        elif t < ta - 2.0:
+        elif t < ta - 6.0:
             rate, cap, spd = a.fast, "Searching: each drone takes the cell the rule picks from the shared map", \
                 f"▶▶ {a.fast:.0f}× faster"
+        elif t < ta:
+            rate, cap, spd = 1.0, "Searching: each drone takes the cell the rule picks from the shared map", \
+                "normal speed"
         else:
-            rate, cap, spd = 1.0 if t > ta + 3 else 1.0, \
-                f"{NAMES[sim['alert'][1]]}'s camera flags a possible person: it heads for a gap and descends", "normal speed"
+            rate, spd = 1.0, "normal speed"
+            cap = (f"{NAMES[sim['alert'][1]]}'s camera spots a red backpack: it flies to the nearest gap it can "
+                   "descend through")
         li = int(min(len(L) - 1, np.searchsorted(tt, t)))
         n_rep = 2 if rate > 1.0 else 1  # fast-forward: every other frame, each shown twice
         jobs.append((len(jobs), li, cap, "Close look next: the learned flight controller", spd))
@@ -439,7 +535,7 @@ def main():
     if a.frames:
         jobs = jobs[: a.frames]
     J = dict(world=rec["world"], far=far, box=box, z0=z0, person=person,
-             person_local=(tx, ty, person[2] - z0), log=L, snaps=sim["snaps"], alert=sim["alert"], cx=sim["cx"],
+             person_local=(tx, ty, person[2] - z0), clue=clue, clue_local=(clue[0], clue[1], clue[2] - z0), log=L, snaps=sim["snaps"], alert=sim["alert"], cx=sim["cx"],
              cy=sim["cy"], lkp=lkp, b0max=float(sim["snaps"][0][1].max()), map_png=str(work / "map.png"), map_x0=mx0, map_y1=my1, map_span=span)
     jp = work / "job.pkl"
     pickle.dump(J, open(jp, "wb"))
