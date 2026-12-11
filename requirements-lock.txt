@@ -1,0 +1,18 @@
+# Exact versions the final submission was tested with (Python 3.12.3, Linux x86_64, CPU only).
+# requirements.txt gives the minimum versions; install this file to match the tested set:
+#   pip install -r requirements-lock.txt
+numpy==2.5.5
+gymnasium==1.4.0
+pettingzoo==1.27.0
+torch==2.15.0
+matplotlib==3.11.2
+scipy==1.18.1
+scikit-image==0.26.0
+pillow==13.0.0
+pytest==9.2.0
+# ArduPilot in the loop (scripts/real_site/sitl_*.py)
+pymavlink==2.4.50
+# Building a real site from lidar (scripts/real_site/lidar.py); lazrs reads compressed point tiles
+laspy[lazrs]==2.7.0
+# 3D flight level (optional, Python <= 3.12): pip install -r requirements-3d.txt
+# pybullet==3.2.7 and gym-pybullet-drones from git (see requirements-3d.txt)
