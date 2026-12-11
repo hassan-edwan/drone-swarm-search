@@ -19,8 +19,8 @@ and trains two learned components for it: a **search policy** that picks where e
 | ... with ArduPilot in the loop? | 87.5% reached, 9.5% collided at first; 2 to 4.5% collided after retraining against a fitted model of ArduPilot's response | [REALISM.md](docs/REALISM.md) §11 |
 | Do the two learned parts together find more people? | No: at the real sites close looks almost never find the person, so the controller changes the share found by less than two standard errors, and the learned controllers lose more drones | [REALISM.md](docs/REALISM.md) §11 |
 
-Reports: the Phase 1 report is [docs/REPORT.md](docs/REPORT.md); the Phase 2 and final reports were written
-as Google Docs from the same results.
+Reports: the Phase 1 report is [docs/REPORT.md](docs/REPORT.md); the final report (IEEE format) was submitted
+separately, and its tables are reproduced by the commands below.
 
 ## Videos (`results/figures/`, GIFs in `results/figures/gif/`)
 
@@ -78,12 +78,12 @@ processes; the cluster used 64 to 128. Smaller `--episodes` runs the same compar
 
 | Report table | Command |
 |---|---|
-| I. Grid world: MAPPO vs lawnmower | `python scripts/evaluate.py --models models/m1_infer_2m.pt --episodes 100` (no obstacles) and `python scripts/evaluate.py --models models/m2_2m.pt --m2 --episodes 100` (obstacles) |
-| II. Search: sweep, rule and learned policy, 5 conditions | `python scripts/paired_eval.py --methods rule sweep targets:models/final/search_policy_member4.pt --conditions wild_mix urban_mix flood_mix_heldout wild_real_catoctin wild_real_hamlet --episodes 300 --workers 8` |
-| III. Hard reality (broken assumptions) | `python scripts/paired_eval.py --methods rule targets:models/final/search_policy_member4.pt --conditions wild_hard_reality urban_hard_reality real_catoctin_hard_reality wild_hr_prior wild_hr_hidden wild_hr_stealth wild_hr_heli wild_hr_outside wild_hr_reports --episodes 300 --workers 8` |
-| IV. Wrong detection rates and calibration | `python scripts/paired_eval.py --methods rule rule_calib rule_calib_learn rule_podoracle targets:models/final/search_policy_member4.pt --conditions wild_pod_wrong urban_pod_wrong flood_pod_wrong real_catoctin_pod_wrong --episodes 300 --workers 8` |
-| V. Flight controller in ArduPilot SITL (needs the SITL binary) | `python scripts/real_site/sitl_learned.py --policy models/final/flight_controller_first.pt --ardupilot ~/ardupilot --flights 200 --winds 0.5 2.0 --out runs/sitl_first` (and the same with `flight_controller_ap_finetuned.pt`, `flight_controller_ap_scratch.pt`); without ArduPilot, `--backend model --model-ap fit` flies the fitted autopilot model |
-| VI. Both parts together (recorded close looks) | `python scripts/paired_eval.py --methods rule~planner rule~learned_first rule~learned_scratch rule~learned_tuned targets:models/final/search_policy_member4.pt~planner --conditions wild_real_hamlet wild_real_catoctin --episodes 300 --workers 8` |
+| III. Grid world: MAPPO vs lawnmower | `python scripts/evaluate.py --models models/m1_infer_2m.pt --episodes 100` (no obstacles) and `python scripts/evaluate.py --models models/m2_2m.pt --m2 --episodes 100` (obstacles) |
+| IV. Search: sweep, rule and learned policy, 5 conditions | `python scripts/paired_eval.py --methods rule sweep targets:models/final/search_policy_member4.pt --conditions wild_mix urban_mix flood_mix_heldout wild_real_catoctin wild_real_hamlet --episodes 300 --workers 8` |
+| V. Hard reality (broken assumptions) | `python scripts/paired_eval.py --methods rule targets:models/final/search_policy_member4.pt --conditions wild_hard_reality urban_hard_reality real_catoctin_hard_reality wild_hr_prior wild_hr_hidden wild_hr_stealth wild_hr_heli wild_hr_outside wild_hr_reports --episodes 300 --workers 8` |
+| VI. Wrong detection rates and calibration | `python scripts/paired_eval.py --methods rule rule_calib rule_calib_learn rule_podoracle targets:models/final/search_policy_member4.pt --conditions wild_pod_wrong urban_pod_wrong flood_pod_wrong real_catoctin_pod_wrong --episodes 300 --workers 8` |
+| VII. Flight controller in ArduPilot SITL (needs the SITL binary) | `python scripts/real_site/sitl_learned.py --policy models/final/flight_controller_first.pt --ardupilot ~/ardupilot --flights 200 --winds 0.5 2.0 --out runs/sitl_first` (and the same with `flight_controller_ap_finetuned.pt`, `flight_controller_ap_scratch.pt`); without ArduPilot, `--backend model --model-ap fit` flies the fitted autopilot model |
+| VIII. Both parts together (recorded close looks) | `python scripts/paired_eval.py --methods rule~planner rule~learned_first rule~learned_scratch rule~learned_tuned targets:models/final/search_policy_member4.pt~planner --conditions wild_real_hamlet wild_real_catoctin --episodes 300 --workers 8` |
 
 Training, with the settings used (cluster jobs in `scripts/cluster/` hold the exact arguments):
 
